@@ -1,20 +1,30 @@
 'use client';
 
-import { Loader2, Send, Sparkles, X } from 'lucide-react';
+import { ImageIcon, Loader2, Send, Sparkles, X } from 'lucide-react';
+import NextImage from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 
 type Message = {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
+  images?: string[]; // Array of base64 strings
 };
 
 type DataTableChatProps = {
   isOpen: boolean;
-  onClose: () => void;
+  onCloseAction: () => void;
   activeSheetName: string;
   activeSheetType: string;
   activeSheetData: any[]; // Sheet rows data
@@ -25,7 +35,7 @@ type DataTableChatProps = {
 
 export const DataTableChat = ({
   isOpen,
-  onClose,
+  onCloseAction,
   activeSheetName,
   activeSheetType,
   activeSheetData,
@@ -43,37 +53,133 @@ export const DataTableChat = ({
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
+
+  // Fetch chat history when opening or changing sheets
+  useEffect(() => {
+    if (isOpen && activeSheetId) {
+      const fetchHistory = async () => {
+        try {
+          const response = await fetch(`/api/chat/history?sheetId=${activeSheetId}`);
+          const result = await response.json();
+
+          if (result.success && Array.isArray(result.data) && result.data.length > 0) {
+            setMessages(result.data.map((msg: any) => ({
+              id: String(msg.id),
+              role: msg.role,
+              content: msg.content,
+              timestamp: new Date(msg.createdAt),
+            })));
+          } else {
+            // Keep welcome message if no history
+            setMessages([
+              {
+                id: '1',
+                role: 'assistant',
+                content: `Hi! I'm your DataTable assistant. I can help you with:\n\n• Adding or editing data\n• Creating new sheets\n• Analyzing your data\n• Filtering and sorting\n• Exporting data\n\nWhat would you like to do with your ${activeSheetName}?`,
+                timestamp: new Date(),
+              },
+            ]);
+          }
+        } catch (error) {
+          console.error('Failed to fetch chat history:', error);
+        }
+      };
+
+      fetchHistory();
+    }
+  }, [isOpen, activeSheetId, activeSheetName]);
 
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
 
   useEffect(() => {
+    let timeoutId: ReturnType<typeof setTimeout>;
     if (isOpen && inputRef.current) {
-      inputRef.current.focus();
+      timeoutId = setTimeout(() => inputRef.current?.focus(), 100); // Slight delay for Sheet animation
     }
+    return () => clearTimeout(timeoutId);
   }, [isOpen]);
 
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) { // 5MB limit
+        console.warn('Image size too large. Please select an image under 5MB.');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onloadend = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+
+          // Max dimension 800px
+          const MAX_SIZE = 800;
+          if (width > MAX_SIZE || height > MAX_SIZE) {
+            if (width > height) {
+              height = Math.round((height * MAX_SIZE) / width);
+              width = MAX_SIZE;
+            } else {
+              width = Math.round((width * MAX_SIZE) / height);
+              height = MAX_SIZE;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx?.drawImage(img, 0, 0, width, height);
+
+          // Convert to JPEG with 0.7 quality
+          const compressedBase64 = canvas.toDataURL('image/jpeg', 0.7);
+          setSelectedImage(compressedBase64);
+        };
+        img.src = e.target?.result as string;
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const clearImage = () => {
+    setSelectedImage(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   const handleSend = async () => {
-    if (!input.trim() || isLoading) {
+    if ((!input.trim() && !selectedImage) || isLoading) {
       return;
     }
+
+    const currentImage = selectedImage;
+    const currentInput = input;
+
+    // Clear input immediately for better UX
+    setInput('');
+    clearImage();
 
     const userMessage: Message = {
       id: Date.now().toString(),
       role: 'user',
-      content: input.trim(),
+      content: currentInput.trim(),
       timestamp: new Date(),
+      images: currentImage ? [currentImage] : undefined,
     };
 
     setMessages(prev => [...prev, userMessage]);
-    setInput('');
     setIsLoading(true);
 
     try {
@@ -84,6 +190,7 @@ export const DataTableChat = ({
           messages: [...messages, userMessage].map(m => ({
             role: m.role,
             content: m.content,
+            images: m.images,
           })),
           context: {
             sheetId: activeSheetId,
@@ -110,9 +217,14 @@ export const DataTableChat = ({
 
       setMessages(prev => [...prev, assistantMessage]);
 
-      // Execute any actions returned by the AI
-      if (data.data?.action || data.action) {
-        onAction(data.data?.action || data.action);
+      // Execute actions returned by the AI
+      const actions = data.data?.actions || data.actions || [];
+      const singleAction = data.data?.action || data.action;
+
+      if (actions.length > 0) {
+        onAction(actions);
+      } else if (singleAction) {
+        onAction([singleAction]);
       }
     } catch (error) {
       console.error('Chat error:', error);
@@ -135,98 +247,195 @@ export const DataTableChat = ({
     }
   };
 
-  if (!isOpen) {
-    return null;
-  }
+  const handleOpenChange = (open: boolean) => {
+    if (!open) {
+      onCloseAction();
+    }
+  };
 
   return (
-    <div className="fixed top-0 right-0 z-50 flex h-screen w-full flex-col border-l border-zinc-800 bg-zinc-900/90 shadow-2xl backdrop-blur-md sm:w-96">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-zinc-800/50 bg-zinc-900/50 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-linear-to-br from-purple-500 to-pink-500">
-            <Sparkles className="h-4 w-4 text-white" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-white">AI Assistant</h3>
-            <p className="text-xs text-zinc-400">{activeSheetName}</p>
-          </div>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onClose}
-          className="h-8 w-8 p-0 text-zinc-400 hover:bg-white/10 hover:text-white"
-        >
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
-
-      {/* Messages */}
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
-        {messages.map(message => (
-          <div
-            key={message.id}
-            className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
-          >
-            <div
-              className={`max-w-[85%] rounded-2xl px-4 py-2.5 shadow-sm ${
-                message.role === 'user'
-                  ? 'bg-linear-to-br from-blue-600 to-blue-500 text-white'
-                  : 'border border-zinc-700/50 bg-zinc-800/80 text-zinc-100 backdrop-blur-sm'
-              }`}
-            >
-              <p className="text-sm leading-relaxed whitespace-pre-wrap">{message.content}</p>
-              <span className="mt-1 block text-[10px] opacity-60">
-                {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </span>
+    <Sheet open={isOpen} onOpenChange={handleOpenChange}>
+      <SheetContent
+        side="right"
+        className="flex w-full flex-col border-l border-white/5 bg-zinc-900/80 p-0 text-white shadow-2xl backdrop-blur-md transition-all duration-500 sm:max-w-md"
+      >
+        <SheetHeader className="border-b border-white/5 bg-white/5 px-6 py-4 backdrop-blur-xl">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-indigo-500 to-purple-600 shadow-lg shadow-purple-500/20">
+              <Sparkles className="h-5 w-5 text-white" />
+            </div>
+            <div className="text-left">
+              <SheetTitle className="text-base font-bold text-white">AI Assistant</SheetTitle>
+              <SheetDescription className="text-xs font-medium text-zinc-400">
+                Helping you manage
+                {' '}
+                <span className="text-zinc-300">{activeSheetName}</span>
+              </SheetDescription>
             </div>
           </div>
-        ))}
-        {isLoading && (
-          <div className="flex justify-start">
-            <div className="max-w-[85%] rounded-2xl border border-zinc-700/50 bg-zinc-800/80 px-4 py-2.5 backdrop-blur-sm">
-              <div className="flex items-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin text-zinc-400" />
-                <span className="text-sm text-zinc-400">Thinking...</span>
+        </SheetHeader>
+
+        {/* Messages */}
+        <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
+          {messages.map((message) => {
+            const isUser = message.role === 'user';
+            return (
+              <div
+                key={message.id}
+                className={`flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
+              >
+                {/* Avatar */}
+                <Avatar className={`h-8 w-8 shadow-sm ${isUser ? 'order-1' : ''}`}>
+                  {isUser
+                    ? (
+                        <AvatarFallback className="bg-linear-to-br from-blue-500 to-cyan-500 text-[10px] font-bold text-white">
+                          ME
+                        </AvatarFallback>
+                      )
+                    : (
+                        <AvatarFallback className="border border-white/10 bg-zinc-800 text-white">
+                          <Sparkles className="h-4 w-4 text-purple-400" />
+                        </AvatarFallback>
+                      )}
+                </Avatar>
+
+                {/* Message Bubble */}
+                <div
+                  className={`flex max-w-[85%] flex-col gap-1 ${
+                    isUser ? 'items-end' : 'items-start'
+                  }`}
+                >
+                  <div
+                    className={`rounded-2xl px-4 py-3 shadow-md backdrop-blur-sm ${
+                      isUser
+                        ? 'rounded-tr-sm bg-linear-to-br from-blue-600 to-indigo-600 text-white'
+                        : 'rounded-tl-sm border border-white/5 bg-zinc-800/60 text-zinc-100'
+                    }`}
+                  >
+                    {message.images && message.images.length > 0 && (
+                      <div className="mb-3 overflow-hidden rounded-lg">
+                        <NextImage
+                          src={message.images[0]!}
+                          alt="Attached"
+                          width={400}
+                          height={200}
+                          className="h-auto w-full object-cover"
+                          unoptimized
+                        />
+                      </div>
+                    )}
+                    <div className="prose prose-invert prose-sm max-w-none text-sm leading-relaxed whitespace-pre-wrap">
+                      {message.content}
+                    </div>
+                  </div>
+                  <span className="px-1 text-[10px] font-medium text-zinc-500 opacity-70">
+                    {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+
+          {isLoading && (
+            <div className="flex gap-3">
+              <Avatar className="h-8 w-8 shadow-sm">
+                <AvatarFallback className="border border-white/10 bg-zinc-800 text-white">
+                  <Sparkles className="h-4 w-4 text-purple-400" />
+                </AvatarFallback>
+              </Avatar>
+              <div className="rounded-2xl rounded-tl-sm border border-white/5 bg-zinc-800/60 px-4 py-3 shadow-md backdrop-blur-sm">
+                <div className="flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin text-purple-400" />
+                  <span className="text-sm font-medium text-zinc-400">Thinking...</span>
+                </div>
               </div>
             </div>
-          </div>
-        )}
-        <div ref={messagesEndRef} />
-      </div>
-
-      {/* Input */}
-      <div className="border-t border-zinc-800/50 bg-zinc-900/50 p-4">
-        <div className="flex gap-2">
-          <textarea
-            ref={inputRef}
-            value={input}
-            onChange={e => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Ask me anything about your data..."
-            className="flex-1 resize-none rounded-lg border border-zinc-700/50 bg-zinc-800/50 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/50 focus:outline-none"
-            rows={3}
-            disabled={isLoading}
-          />
-          <Button
-            onClick={handleSend}
-            disabled={!input.trim() || isLoading}
-            className="h-auto self-end bg-linear-to-br from-blue-600 to-blue-500 px-4 py-2 shadow-lg shadow-blue-500/20 hover:from-blue-500 hover:to-blue-400"
-          >
-            {isLoading
-              ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                )
-              : (
-                  <Send className="h-4 w-4" />
-                )}
-          </Button>
+          )}
+          <div ref={messagesEndRef} />
         </div>
-        <p className="mt-2 text-[10px] text-zinc-500">
-          Press Enter to send, Shift+Enter for new line
-        </p>
-      </div>
-    </div>
+
+        {/* Input Area */}
+        <div className="relative z-10 p-4 pt-2">
+          {/* Glass floating container */}
+          <div className="rounded-xl border border-white/10 bg-zinc-900/80 p-2 shadow-2xl ring-1 ring-white/5 backdrop-blur-xl">
+
+            {/* Image Preview */}
+            {selectedImage && (
+              <div className="group relative mx-2 mb-2 inline-block overflow-hidden rounded-lg border border-white/10 shadow-lg">
+                <NextImage
+                  src={selectedImage}
+                  alt="Preview"
+                  width={64}
+                  height={64}
+                  className="h-16 w-16 object-cover opacity-80 transition-opacity group-hover:opacity-100"
+                  unoptimized
+                />
+                <button
+                  onClick={clearImage}
+                  className="absolute top-0.5 right-0.5 rounded-full bg-black/50 p-1 backdrop-blur-sm transition-colors hover:bg-red-500"
+                >
+                  <X className="h-3 w-3 text-white" />
+                </button>
+              </div>
+            )}
+
+            <div className="flex items-end gap-2">
+              {/* File Input */}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                ref={fileInputRef}
+                onChange={handleImageSelect}
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => fileInputRef.current?.click()}
+                className="h-10 w-10 rounded-lg text-zinc-400 transition-all hover:scale-105 hover:bg-white/10 hover:text-white active:scale-95"
+                disabled={isLoading}
+              >
+                <ImageIcon className="h-5 w-5" />
+              </Button>
+
+              {/* Text Input */}
+              <textarea
+                ref={inputRef}
+                value={input}
+                onChange={e => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Ask me to analyze data or create a sheet..."
+                className="max-h-32 min-h-[40px] flex-1 resize-none bg-transparent py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none"
+                rows={1}
+                disabled={isLoading}
+              />
+
+              {/* Send Button */}
+              <Button
+                onClick={handleSend}
+                disabled={(!input.trim() && !selectedImage) || isLoading}
+                className={`h-10 w-10 rounded-lg shadow-lg transition-all duration-200 ${
+                  (!input.trim() && !selectedImage) || isLoading
+                    ? 'bg-zinc-800 text-zinc-500'
+                    : 'bg-linear-to-br from-indigo-500 to-purple-600 text-white hover:scale-105 hover:shadow-purple-500/25 active:scale-95'
+                }`}
+                size="icon"
+              >
+                {isLoading
+                  ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    )
+                  : (
+                      <Send className="ml-0.5 h-4 w-4" />
+                    )}
+              </Button>
+            </div>
+          </div>
+          <p className="mt-3 text-center text-[10px] font-medium text-zinc-600">
+            AI can make mistakes. Please check important info.
+          </p>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 };

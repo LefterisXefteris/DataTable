@@ -1,11 +1,11 @@
 'use server';
 
 import { auth } from '@clerk/nextjs/server';
-import { and, eq, gte, lte } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import { revalidatePath } from 'next/cache';
 import { db } from '@/libs/DB';
-import { staffRota, tableData } from '@/models/Schema';
+import { tableData } from '@/models/Schema';
 
 export async function updateQuantity(productId: number, newQty: number) {
   const { userId } = await auth();
@@ -138,140 +138,5 @@ export async function batchUpdateRows(updates: Array<{
   } catch (error) {
     console.error('Error batch updating rows:', error);
     return { success: false, error: 'Failed to update rows' };
-  }
-}
-
-// Staff Rota Actions
-export async function getAllStaffRota() {
-  try {
-    const { userId } = await auth();
-    if (!userId) {
-      return [];
-    }
-
-    const result = await db.select().from(staffRota).where(eq(staffRota.userId, userId));
-    return result;
-  } catch (error) {
-    console.error('Error fetching staff rota:', error);
-    return [];
-  }
-}
-
-export async function getStaffRotaByWeek(weekStartDate: string) {
-  try {
-    const { userId } = await auth();
-    if (!userId) {
-      return [];
-    }
-
-    // Calculate week end date (6 days after start)
-    const startDate = new Date(weekStartDate);
-    const endDate = new Date(startDate);
-    endDate.setDate(endDate.getDate() + 6);
-    const weekEndDate = endDate.toISOString().split('T')[0] as string;
-
-    const result = await db
-      .select()
-      .from(staffRota)
-      .where(
-        and(
-          eq(staffRota.userId, userId),
-          gte(staffRota.shiftDate, weekStartDate),
-          lte(staffRota.shiftDate, weekEndDate),
-        ),
-      );
-    return result;
-  } catch (error) {
-    console.error('Error fetching staff rota by week:', error);
-    return [];
-  }
-}
-
-export async function createStaffRotaRow(data: {
-  employeeName: string;
-  position: string;
-  shiftDate: string;
-  startTime: string;
-  endTime: string;
-  location?: string | null;
-  status: string;
-}) {
-  try {
-    const { userId } = await auth();
-    if (!userId) {
-      return { success: false, error: 'Unauthorized' };
-    }
-
-    const result = await db
-      .insert(staffRota)
-      .values({
-        employeeName: data.employeeName,
-        position: data.position,
-        shiftDate: data.shiftDate,
-        startTime: data.startTime,
-        endTime: data.endTime,
-        location: data.location || null,
-        status: data.status,
-        userId,
-      })
-      .returning();
-
-    revalidatePath('/', 'layout');
-    return { success: true, data: result[0] };
-  } catch (error) {
-    console.error('Error creating staff rota row:', error);
-    return { success: false, error: 'Failed to create staff rota row' };
-  }
-}
-
-export async function deleteStaffRotaRow(rowId: number) {
-  try {
-    const { userId } = await auth();
-    if (!userId) {
-      return { success: false, error: 'Unauthorized' };
-    }
-
-    await db
-      .delete(staffRota)
-      .where(and(eq(staffRota.id, rowId), eq(staffRota.userId, userId)));
-
-    revalidatePath('/', 'layout');
-    return { success: true };
-  } catch (error) {
-    console.error('Error deleting staff rota row:', error);
-    return { success: false, error: 'Failed to delete staff rota row' };
-  }
-}
-
-export async function batchUpdateStaffRotaRows(updates: Array<{
-  id: number;
-  employeeName?: string;
-  position?: string;
-  shiftDate?: string;
-  startTime?: string;
-  endTime?: string;
-  location?: string | null;
-  status?: string;
-}>) {
-  try {
-    const { userId } = await auth();
-    if (!userId) {
-      return { success: false, error: 'Unauthorized' };
-    }
-
-    const promises = updates.map((update) => {
-      const { id, ...data } = update;
-      return db
-        .update(staffRota)
-        .set(data)
-        .where(and(eq(staffRota.id, id), eq(staffRota.userId, userId)));
-    });
-
-    await Promise.all(promises);
-    revalidatePath('/', 'layout');
-    return { success: true };
-  } catch (error) {
-    console.error('Error batch updating staff rota rows:', error);
-    return { success: false, error: 'Failed to update staff rota rows' };
   }
 }

@@ -120,10 +120,9 @@ export type EditingCell = {
  * Sheet type identifier
  *
  * - inventory: Restaurant inventory tracking
- * - staffRota: Weekly staff scheduling
  * - custom: User-created sheets with flexible columns
  */
-export type SheetType = 'inventory' | 'staffRota' | 'custom';
+export type SheetType = 'inventory' | 'custom';
 
 /**
  * Sheet - represents one tab in the spreadsheet interface
@@ -133,7 +132,6 @@ export type SheetType = 'inventory' | 'staffRota' | 'custom';
  * @property data - Array of rows in this sheet
  * @property columns - Column definitions for this sheet
  * @property sheetType - Type identifier
- * @property weekStartDate - (Staff Rota only) ISO date of week's Monday
  * @property isCore - If true, sheet is protected (cannot delete/rename)
  *
  * @example

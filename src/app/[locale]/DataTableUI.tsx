@@ -1,15 +1,16 @@
 'use client';
 
-import type { ColumnDefinition, TableRow } from './datatable/types';
+import type { ColumnDefinition, EditableRow, TableRow } from './datatable/types';
 import type { PaginationSettings } from './datatable/utils/pagination';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { ColumnManagerModal } from '@/components/ColumnManagerModal';
 import { DataTableChat } from '@/components/DataTableChat';
+import { DeleteConfirmationModal } from '@/components/DeleteConfirmationModal';
 import { FlexibleImageUploadModal } from '@/components/FlexibleImageUploadModal';
-import { WhatsAppGroupSelector } from '@/components/WhatsAppGroupSelector';
+import { SendEmailModal } from '@/components/SendEmailModal';
 import { useModal } from '@/hooks/useModal';
-import { migrateRowData } from '@/lib/sheets/columnManager';
+import { DEFAULT_COLUMNS, migrateRowData } from '@/lib/sheets/columnManager';
 import { TableBody, TableColumnHeaders, TableHeader } from './datatable/components';
 import { PaginationControls } from './datatable/components/PaginationControls';
 import { useTableActions, useTableState } from './datatable/hooks';
@@ -17,163 +18,40 @@ import { DEFAULT_PAGINATION, filterRowsByDateRange, getDateRange, paginateRows }
 
 export { type TableRow } from './datatable/types';
 
-// Default column templates
-const INVENTORY_COLUMNS: ColumnDefinition[] = [
-  { id: 'itemName', name: 'Item Name', type: 'text', required: true, locked: true },
-  { id: 'quantity', name: 'Quantity', type: 'number', required: true },
-  { id: 'unit', name: 'Unit', type: 'text' },
-  { id: 'status', name: 'Status', type: 'dropdown', options: ['Active', 'Inactive', 'Pending', 'Completed'] },
-  { id: 'date', name: 'Date', type: 'date' },
-  { id: 'categoryName', name: 'Category', type: 'text' },
-];
-
-const STAFF_ROTA_COLUMNS: ColumnDefinition[] = [
-  { id: 'employeeName', name: 'Employee Name', type: 'text', required: true },
-  { id: 'position', name: 'Position', type: 'text', required: true },
-  { id: 'shiftDate', name: 'Shift Date', type: 'date', required: true },
-  { id: 'startTime', name: 'Start Time', type: 'text', required: true },
-  { id: 'endTime', name: 'End Time', type: 'text', required: true },
-  { id: 'location', name: 'Location', type: 'text' },
-  { id: 'status', name: 'Status', type: 'dropdown', options: ['Scheduled', 'Confirmed', 'Pending', 'Cancelled'] },
-];
-
 type Sheet = {
   id: number | string; // Allow both number (DB IDs) and string (core sheet IDs)
   name: string;
   data: TableRow[];
   columns: ColumnDefinition[];
-  sheetType: 'inventory' | 'staffRota' | 'custom';
+  sheetType: 'inventory' | 'custom';
   weekStartDate?: string;
   isCore?: boolean; // Core sheets cannot be deleted
   pagination?: PaginationSettings; // Pagination settings for this sheet
 };
 
-type SpreadSheetProps = {
-  staffRotaData: TableRow[];
-};
+export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] }) => {
+  // Initialize with server-provided sheets or empty array
+  const [sheets, setSheets] = useState<Sheet[]>(initialSheets);
 
-export const SpreadSheet = ({ staffRotaData }: SpreadSheetProps) => {
-  // Calculate initial week start date (Monday of current week)
-  const getWeekStartDate = (date = new Date()) => {
-    const d = new Date(date);
-    const day = d.getDay();
-    const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Adjust when day is Sunday
-    d.setDate(diff);
-    return d.toISOString().split('T')[0] as string;
-  };
-
-  // Only Staff Rota is pre-loaded - users create custom sheets for everything else
-  // Always start with default columns to avoid hydration mismatch
-  const [sheets, setSheets] = useState<Sheet[]>(() => [
-    {
-      id: 'core-staffrota',
-      name: 'Staff Rota',
-      data: staffRotaData,
-      columns: STAFF_ROTA_COLUMNS, // Start with defaults
-      sheetType: 'staffRota',
-      weekStartDate: getWeekStartDate(),
-      isCore: true,
-      pagination: { ...DEFAULT_PAGINATION, type: 'weeks', dateColumn: 'shiftDate' }, // Default to week view for staff rota
-    },
-  ]);
-
-  // Load customized Staff Rota columns from localStorage after mount (client-side only)
-  useEffect(() => {
-    const loadCustomColumns = () => {
-      try {
-        const saved = localStorage.getItem('staffRota_columns');
-        if (saved) {
-          const customColumns = JSON.parse(saved);
-          // eslint-disable-next-line react-hooks-extra/no-direct-set-state-in-use-effect
-          setSheets(prevSheets =>
-            prevSheets.map(sheet =>
-              sheet.id === 'core-staffrota'
-                ? { ...sheet, columns: customColumns }
-                : sheet,
-            ),
-          );
-        }
-      } catch (error) {
-        console.error('Failed to load Staff Rota columns from localStorage:', error);
-      }
-    };
-
-    loadCustomColumns();
-  }, []);
-  const [activeSheetId, setActiveSheetId] = useState<number | string>('core-staffrota');
+  const [activeSheetId, setActiveSheetId] = useState<number | string>('');
   const [editingSheetId, setEditingSheetId] = useState<number | string | null>(null);
   const [editingSheetName, setEditingSheetName] = useState('');
-  const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
+  const [sheetToDelete, setSheetToDelete] = useState<Sheet | null>(null);
+
   const [showImageUploadModal, setShowImageUploadModal] = useState(false);
   const [showChatSidebar, setShowChatSidebar] = useState(false);
+  const [showEmailModal, setShowEmailModal] = useState(false);
   const [paginationDate, setPaginationDate] = useState<Date>(() => new Date()); // For date-based pagination
   const columnManagerModal = useModal();
   const renameInputRef = useRef<HTMLInputElement>(null);
+  const tableContainerRef = useRef<HTMLDivElement>(null);
+  const previousRowCountRef = useRef(0);
 
   useEffect(() => {
     if (editingSheetId !== null && renameInputRef.current) {
       renameInputRef.current.focus();
     }
   }, [editingSheetId]);
-
-  // Load custom sheets from database on mount
-  useEffect(() => {
-    const loadCustomSheets = async () => {
-      try {
-        await new Promise((resolve) => {
-          const timer = setTimeout(resolve, 100);
-          return timer;
-        });
-
-        const response = await fetch('/api/custom-sheets');
-        if (!response.ok) {
-          return;
-        }
-
-        const result = await response.json();
-        if (!result.success || !result.data) {
-          return;
-        }
-
-        const customSheetsData = result.data;
-        if (customSheetsData.length === 0) {
-          return;
-        }
-
-        const customSheets: Sheet[] = customSheetsData.map((dbSheet: any) => {
-          const displayRows: TableRow[] = (dbSheet.rows || []).map((row: Record<string, any>, index: number) => ({
-            id: -(Date.now() + index + Math.random() * 1000),
-            isNew: false,
-            isDeleted: false,
-            ...row,
-          }));
-
-          // Ensure ID is a number (PostgreSQL returns numbers, but JSON parsing might convert to string)
-          const sheetId = typeof dbSheet.id === 'string' ? Number.parseInt(dbSheet.id, 10) : dbSheet.id;
-
-          return {
-            id: sheetId,
-            name: dbSheet.sheetName,
-            data: displayRows,
-            columns: dbSheet.columns || [],
-            sheetType: 'custom',
-            isCore: false,
-            pagination: DEFAULT_PAGINATION, // Default pagination for custom sheets
-          };
-        });
-
-        setSheets((prevSheets) => {
-          const coreSheets = prevSheets.filter(s => s.isCore);
-          return [...coreSheets, ...customSheets];
-        });
-      } catch (error) {
-        console.error('Error loading custom sheets:', error);
-      }
-    };
-
-    const timer = setTimeout(loadCustomSheets, 500);
-    return () => clearTimeout(timer);
-  }, []);
 
   const activeSheet = sheets.find(s => s.id === activeSheetId) || sheets[0];
 
@@ -209,28 +87,82 @@ export const SpreadSheet = ({ staffRotaData }: SpreadSheetProps) => {
     paginationDate,
   ]);
 
+  // Auto-scroll to bottom when rows are added
+  useEffect(() => {
+    let timeoutId: NodeJS.Timeout;
+    if (paginatedData.length > previousRowCountRef.current) {
+      if (tableContainerRef.current) {
+        // Use setTimeout to allow DOM to update first
+        timeoutId = setTimeout(() => {
+          if (tableContainerRef.current) {
+            tableContainerRef.current.scrollTop = tableContainerRef.current.scrollHeight;
+          }
+        }, 0);
+      }
+    }
+    previousRowCountRef.current = paginatedData.length;
+    return () => clearTimeout(timeoutId);
+  }, [paginatedData.length]);
+
+  const handleSaveSuccess = (savedRows: EditableRow[]) => {
+    setSheets(prevSheets =>
+      prevSheets.map(sheet =>
+        sheet.id === activeSheetId
+          ? { ...sheet, data: savedRows }
+          : sheet,
+      ),
+    );
+  };
+
   const state = useTableState(paginatedData, activeSheetId);
   const actions = useTableActions({
     rows: state.rows,
     setRows: state.setRows,
     editingCell: state.editingCell,
     setEditingCell: state.setEditingCell,
-    isItemNameLocked: state.isItemNameLocked,
-    setIsItemNameLocked: state.setIsItemNameLocked,
     setHasChanges: state.setHasChanges,
     setError: state.setError,
     setSuccess: state.setSuccess,
     markAsChanged: state.markAsChanged,
     sheetType: activeSheet?.sheetType || 'custom',
     columns: activeSheet?.columns || [],
-    sheetId: activeSheet?.id || 'temp', // Pass sheet ID for custom sheets
+    sheetId: activeSheet?.sheetType === 'custom' ? activeSheet.id : undefined,
+    onSave: handleSaveSuccess,
   });
 
-  // Guard: If no active sheet exists, return loading state
-  // Note: Must be after all hooks to follow Rules of Hooks
-  if (!activeSheet) {
-    return <div className="flex h-screen items-center justify-center">Loading...</div>;
-  }
+  // Keyboard Shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Save: Cmd+S or Ctrl+S
+      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+        e.preventDefault();
+        actions.handleSave();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [actions]);
+
+  // Auto-save logic (1-minute interval)
+  const latestHasChanges = useRef(state.hasChanges);
+  const latestActions = useRef(actions);
+
+  // Keep refs updated
+  useEffect(() => {
+    latestHasChanges.current = state.hasChanges;
+    latestActions.current = actions;
+  }, [state.hasChanges, actions]);
+
+  useEffect(() => {
+    const intervalId = setInterval(() => {
+      if (latestHasChanges.current) {
+        latestActions.current.handleSave();
+      }
+    }, 60000); // 1 minute
+
+    return () => clearInterval(intervalId);
+  }, []);
 
   const handleAddSheet = async () => {
     // Generate a default name based on existing sheets
@@ -245,7 +177,7 @@ export const SpreadSheet = ({ staffRotaData }: SpreadSheetProps) => {
         body: JSON.stringify({
           sheetName: sheetName.trim(),
           sheetType: 'custom',
-          columns: INVENTORY_COLUMNS, // Start with default columns (can be customized later)
+          columns: DEFAULT_COLUMNS, // Start with default columns (can be customized later)
           rows: [], // Empty sheet
           metadata: {
             source: 'manual',
@@ -284,24 +216,8 @@ export const SpreadSheet = ({ staffRotaData }: SpreadSheetProps) => {
     }
   };
 
-  const handleDeleteSheet = async (sheetId: number | string) => {
+  const executeDeleteSheet = async (sheetId: number | string) => {
     const sheet = sheets.find(s => s.id === sheetId);
-
-    // Only protect Staff Rota from deletion
-    if (sheet?.sheetType === 'staffRota') {
-      // eslint-disable-next-line no-alert
-      alert('Staff Rota cannot be deleted. It\'s essential for staff management.');
-      return;
-    }
-
-    if (sheets.length === 1) {
-      return; // Cannot delete the last sheet
-    }
-
-    // const confirmed = confirm(`Are you sure you want to delete "${sheet?.name}"? This action cannot be undone.`);
-    // if (!confirmed) {
-    //   return;
-    // }
 
     // If it's a custom sheet, delete from database
     if (sheet?.sheetType === 'custom') {
@@ -328,6 +244,25 @@ export const SpreadSheet = ({ staffRotaData }: SpreadSheetProps) => {
     if (activeSheetId === sheetId && newSheets[0]) {
       setActiveSheetId(newSheets[0].id);
     }
+  };
+
+  const handleDeleteSheet = async (sheetId: number | string) => {
+    const sheet = sheets.find(s => s.id === sheetId);
+
+    if (sheets.length === 1) {
+      return; // Cannot delete the last sheet
+    }
+
+    // Check if sheet has data (excluding deleted rows)
+    const validRows = sheet?.data.filter(r => !r.isDeleted) || [];
+
+    if (validRows.length > 0) {
+      setSheetToDelete(sheet!);
+      return;
+    }
+
+    // Proceed with direct delete if empty
+    await executeDeleteSheet(sheetId);
   };
 
   const handleStartRenameSheet = (sheetId: number | string, currentName: string) => {
@@ -359,65 +294,6 @@ export const SpreadSheet = ({ staffRotaData }: SpreadSheetProps) => {
   const handleCancelRename = () => {
     setEditingSheetId(null);
     setEditingSheetName('');
-  };
-
-  const handleSendToWhatsApp = () => {
-    if (activeSheet.sheetType !== 'staffRota') {
-      return;
-    }
-    setShowWhatsAppModal(true);
-  };
-
-  const handleWhatsAppSend = async () => {
-    setShowWhatsAppModal(false);
-
-    try {
-      // Get current sheet's week date range
-      const activeSheetData = sheets.find(s => s.id === activeSheetId);
-      const weekStartDate = activeSheetData?.weekStartDate || getWeekStartDate();
-
-      // Calculate week end date (6 days after start)
-      const weekStart = new Date(weekStartDate);
-      const weekEnd = new Date(weekStart);
-      weekEnd.setDate(weekEnd.getDate() + 6);
-
-      const weekStartStr = weekStart.toISOString().split('T')[0] as string;
-      const weekEndStr = weekEnd.toISOString().split('T')[0] as string;
-
-      // Generate image URL (using existing generate-image endpoint)
-      const imageUrl = `${process.env.NEXT_PUBLIC_APP_URL || window.location.origin}/api/staff-rota/generate-image`;
-
-      // Call new WhatsApp group API endpoint
-      const response = await fetch('/api/whatsapp/send/staff-rota', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageUrl,
-          weekStart: weekStartStr,
-          weekEnd: weekEndStr,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        // eslint-disable-next-line no-alert
-        alert(`Staff rota sent to WhatsApp group successfully! (${data.data?.groupName || 'WhatsApp Group'})`);
-      } else {
-        // Handle NO_GROUP_LINKED error specifically
-        if (data.error === 'NO_GROUP_LINKED') {
-          // eslint-disable-next-line no-alert
-          alert('No WhatsApp group linked. Please link a group first in Settings.');
-        } else {
-          // eslint-disable-next-line no-alert
-          alert(`Failed to send: ${data.error}`);
-        }
-      }
-    } catch (error) {
-      // eslint-disable-next-line no-alert
-      alert('Error sending to WhatsApp. Please try again.');
-      console.error('WhatsApp send error:', error);
-    }
   };
 
   const handleImageUpload = () => {
@@ -504,6 +380,10 @@ export const SpreadSheet = ({ staffRotaData }: SpreadSheetProps) => {
   };
 
   const handleExportToExcel = () => {
+    if (!activeSheet) {
+      return;
+    }
+
     // Create a new workbook
     const wb = XLSX.utils.book_new();
 
@@ -539,42 +419,49 @@ export const SpreadSheet = ({ staffRotaData }: SpreadSheetProps) => {
   };
 
   const handleSaveColumns = (newColumns: ColumnDefinition[]) => {
-    // Save Staff Rota columns to localStorage for persistence
-    if (activeSheetId === 'core-staffrota') {
-      try {
-        localStorage.setItem('staffRota_columns', JSON.stringify(newColumns));
-      } catch (error) {
-        console.error('Failed to save Staff Rota columns:', error);
+    if (!activeSheet) {
+      return;
+    }
+    // Update the sheet with new columns
+    setSheets(prevSheets => prevSheets.map((sheet) => {
+      if (sheet.id === activeSheetId) {
+        // Migrate existing data to match new column structure
+        const migratedData: TableRow[] = sheet.data.map((row) => {
+          const migratedRow = migrateRowData(row, newColumns);
+          return {
+            ...migratedRow,
+            id: row.id, // Preserve the ID
+          } as TableRow;
+        });
+        return {
+          ...sheet,
+          columns: newColumns,
+          data: migratedData,
+        };
       }
+      return sheet;
+    }));
+
+    // For custom sheets, revert to IMMEDIATE save for columns to avoid data loss
+    if (activeSheet.sheetType === 'custom') {
+      // Optimistic update done above, now save to DB
+      fetch(`/api/custom-sheets/${activeSheet.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          columns: newColumns,
+        }),
+      }).catch((err) => {
+        console.error('Failed to save columns:', err);
+        // We could revert state here or show toast
+      });
     }
 
-    // Update the sheet with new columns
-    setSheets(prevSheets =>
-      prevSheets.map((sheet) => {
-        if (sheet.id === activeSheetId) {
-          // Migrate existing data to match new column structure
-          const migratedData: TableRow[] = sheet.data.map((row) => {
-            const migratedRow = migrateRowData(row, newColumns);
-            return {
-              ...migratedRow,
-              id: row.id, // Preserve the ID
-            } as TableRow;
-          });
-          return {
-            ...sheet,
-            columns: newColumns,
-            data: migratedData,
-          };
-        }
-        return sheet;
-      }),
-    );
-
-    // Mark as changed
+    // Mark as changed (still useful for row syncing/UI state)
     state.setHasChanges(true);
 
     // eslint-disable-next-line no-alert
-    alert('Columns updated successfully! Don\'t forget to save your changes.');
+    alert('Columns updated successfully!');
   };
 
   // Pagination handlers
@@ -587,29 +474,62 @@ export const SpreadSheet = ({ staffRotaData }: SpreadSheetProps) => {
       ),
     );
   };
-
   const handlePaginationDateChange = (newDate: Date) => {
     setPaginationDate(newDate);
   };
 
+  // Guard: If no active sheet exists
+  if (!activeSheet) {
+    if (sheets.length === 0) {
+      // Empty state UI
+      return (
+        <div className="flex h-screen flex-col items-center justify-center gap-4 bg-zinc-950 text-white">
+          <h2 className="text-xl font-semibold">No Sheets Found</h2>
+          <p className="text-zinc-400">Create a new sheet to get started.</p>
+          <button
+            onClick={handleAddSheet}
+            className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-500"
+          >
+            Create New Sheet
+          </button>
+        </div>
+      );
+    }
+    return <div className="flex h-screen items-center justify-center">Loading...</div>;
+  }
+
   // Extract date columns from active sheet
-  const dateColumns = activeSheet.columns
+  const dateColumns = (Array.isArray(activeSheet.columns) ? activeSheet.columns : [])
     .filter(col => col.type === 'date')
     .map(col => col.id);
 
   return (
     <div key={activeSheetId} className="flex h-full w-full flex-col bg-zinc-950 text-white">
-      {showWhatsAppModal && (
-        <WhatsAppGroupSelector
-          onClose={() => setShowWhatsAppModal(false)}
-          onSend={handleWhatsAppSend}
-        />
-      )}
 
       {showImageUploadModal && (
         <FlexibleImageUploadModal
           onClose={() => setShowImageUploadModal(false)}
           onConfirm={handleImageUploadConfirm}
+        />
+      )}
+
+      {showEmailModal && activeSheet && (
+        <SendEmailModal
+          isOpen={showEmailModal}
+          onClose={() => setShowEmailModal(false)}
+          sheetName={activeSheet.name}
+          sheetData={state.rows} // Send configured rows
+          columns={activeSheet.columns}
+        />
+      )}
+
+      {sheetToDelete && (
+        <DeleteConfirmationModal
+          isOpen={!!sheetToDelete}
+          onClose={() => setSheetToDelete(null)}
+          onConfirm={() => executeDeleteSheet(sheetToDelete.id)}
+          sheetName={sheetToDelete.name}
+          rowCount={sheetToDelete.data.filter(r => !r.isDeleted).length}
         />
       )}
 
@@ -623,32 +543,204 @@ export const SpreadSheet = ({ staffRotaData }: SpreadSheetProps) => {
 
       <DataTableChat
         isOpen={showChatSidebar}
-        onClose={() => setShowChatSidebar(false)}
+        onCloseAction={() => setShowChatSidebar(false)}
         activeSheetName={activeSheet.name}
         activeSheetType={activeSheet.sheetType}
         activeSheetData={state.rows}
         activeSheetColumns={activeSheet.columns}
         activeSheetId={activeSheet.id}
-        onAction={() => {
-          // Handle AI actions here
+        onAction={(actionOrActions: any) => {
+          const actions = Array.isArray(actionOrActions) ? actionOrActions : [actionOrActions];
+
+          let currentColumns = [...(Array.isArray(activeSheet.columns) ? activeSheet.columns : [])];
+          let currentRows = [...state.rows];
+          let columnsChanged = false;
+          let rowsChanged = false;
+
+          for (const action of actions) {
+            // --- Set Columns ---
+            if (action.type === 'set_columns') {
+              const { columns } = action.data;
+              if (columns && Array.isArray(columns)) {
+                const newColumns: ColumnDefinition[] = columns.map((col: any) => ({
+                  id: col.id || col.name.toLowerCase().replace(/[^a-z0-9]/g, ''),
+                  name: col.name,
+                  type: col.type || 'text',
+                  options: col.options,
+                }));
+                currentColumns = newColumns;
+                columnsChanged = true;
+
+                // If columns change, we should probably reset rows or migrate them.
+                // For "set_columns" (transform), usually implies a fresh start or specific structure.
+                // Assuming migrate logic will happen in handleSaveColumns, but for local state
+                // we'll keep current rows unless explicit add_row follows?
+                // Actually, if set_columns is used, typically rows should be cleared or re-mapped.
+                // But for now let's keep them and let add_row append.
+                // To be safe, if set_columns is called, we might want to preserve IDs but migration logic is complex locally.
+                // Let's rely on handleSaveColumns to do the heavy lifting for existing rows,
+                // but for NEW rows added in this batch, we use the NEW columns.
+              }
+            }
+
+            // --- Add Row ---
+            if (action.type === 'add_row') {
+              const rawData = action.data || {};
+              const normalizedData: any = {};
+
+              // Normalize keys
+              Object.keys(rawData).forEach((key) => {
+                const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+                normalizedData[normalizedKey] = rawData[key];
+              });
+
+              const newRow = {
+                id: Date.now() + Math.random(), // Ensure unique IDs in batch
+                isNew: true,
+                ...normalizedData,
+              } as any;
+
+              // Ensure all columns exist
+              currentColumns.forEach((col) => {
+                const colId = col.id;
+                if (newRow[colId] === undefined) {
+                  newRow[colId] = '';
+                }
+              });
+
+              currentRows.push(newRow);
+              rowsChanged = true;
+            }
+
+            // --- Update Row ---
+            if (action.type === 'update_row') {
+              const { rowId, updates } = action.data;
+              if (rowId && updates) {
+                currentRows = currentRows.map(row => (
+                  row.id === rowId ? { ...row, ...updates } : row
+                ));
+                rowsChanged = true;
+              }
+            }
+
+            // --- Bulk Update ---
+            if (action.type === 'bulk_update') {
+              const { updates, rowIds } = action.data;
+              if (updates) {
+                currentRows = currentRows.map((row) => {
+                  if (rowIds && Array.isArray(rowIds) && !rowIds.includes(row.id)) {
+                    return row;
+                  }
+                  if (row.isDeleted) {
+                    return row;
+                  }
+                  return { ...row, ...updates };
+                });
+                rowsChanged = true;
+              }
+            }
+
+            // --- Add Column ---
+            if (action.type === 'add_column') {
+              const { name, type } = action.data;
+              const newColId = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+              if (!currentColumns.some(c => c.id === newColId)) {
+                currentColumns.push({
+                  id: newColId,
+                  name,
+                  type: type || 'text',
+                });
+                columnsChanged = true;
+              }
+            }
+
+            // --- Create Sheet ---
+            if (action.type === 'create_sheet') {
+              // Async creation - handle separately or fire and forget
+              (async () => {
+                const sheetName = action.data?.name || 'New AI Sheet';
+                if (sheetName.toLowerCase() === activeSheet.name.toLowerCase()) {
+                  return;
+                }
+                const columns = action.data?.columns || DEFAULT_COLUMNS;
+                try {
+                  const response = await fetch('/api/custom-sheets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      sheetName,
+                      sheetType: 'custom',
+                      columns,
+                      rows: [],
+                      metadata: { source: 'ai_chat', createdAt: new Date().toISOString() },
+                    }),
+                  });
+                  if (response.ok) {
+                    const result = await response.json();
+                    const savedSheet = result.data;
+                    const sheetId = typeof savedSheet.id === 'string' ? Number.parseInt(savedSheet.id, 10) : savedSheet.id;
+
+                    const newSheet: Sheet = {
+                      id: sheetId,
+                      name: savedSheet.sheetName,
+                      data: [],
+                      columns: savedSheet.columns,
+                      sheetType: 'custom',
+                      isCore: false,
+                      pagination: DEFAULT_PAGINATION,
+                    };
+                    setSheets(prev => [...prev, newSheet]);
+                    setActiveSheetId(sheetId);
+                  }
+                } catch (e) {
+                  console.error(e);
+                }
+              })();
+            }
+          }
+
+          // Apply Batch Updates
+          if (columnsChanged) {
+            handleSaveColumns(currentColumns);
+          }
+
+          if (rowsChanged) {
+            state.setRows(currentRows);
+            state.markAsChanged();
+
+            // If we changed columns AND rows, we need to ensure the saved sheet includes these new rows
+            // handleSaveColumns saves COLUMNS to DB.
+            // But if we have new rows, we should probably save them too immediately if in auto-save mode?
+            // Actually, state.markAsChanged() will trigger the auto-save interval.
+            // But if handleSaveColumns triggers a reload/reset of rows via prop change...
+            // UseTableState reset logic might wipe these rows if handleSaveColumns causes activeSheet to update.
+            // CRITICAL: We need to update the parent 'sheets' state with these new rows so they persist through the reset!
+
+            if (columnsChanged) {
+              // Manually update the sheet in 'sheets' state to include the new rows
+              // so that when activeSheet recomputes, it has the new rows, and useTableState init matches.
+              setSheets(prev => prev.map((s) => {
+                if (s.id === activeSheetId) {
+                  return { ...s, data: currentRows, columns: currentColumns };
+                }
+                return s;
+              }));
+            }
+          }
         }}
       />
 
       <TableHeader
         hasChanges={state.hasChanges}
-        isItemNameLocked={state.isItemNameLocked}
         isPending={actions.isPending}
         error={state.error}
         success={state.success}
-        onLockToggle={actions.handleLockToggle}
-        onAddRow={actions.handleAddRow}
         onSave={actions.handleSave}
         onExport={handleExportToExcel}
-        onSendWhatsApp={handleSendToWhatsApp}
         onImageUpload={handleImageUpload}
         onManageColumns={columnManagerModal.open}
         onChatToggle={() => setShowChatSidebar(!showChatSidebar)}
-        isStaffRota={activeSheet.sheetType === 'staffRota'}
+        onSendEmail={() => setShowEmailModal(true)}
       />
 
       <div className="flex h-[calc(100vh-90px)] flex-col md:h-[calc(100vh-70px)]">
@@ -745,8 +837,8 @@ export const SpreadSheet = ({ staffRotaData }: SpreadSheetProps) => {
         />
 
         {/* Spreadsheet Grid */}
-        <div className="flex-1 overflow-auto bg-zinc-950">
-          <div className="h-full">
+        <div ref={tableContainerRef} className="flex-1 overflow-auto bg-zinc-950">
+          <div className="min-h-full pb-32">
             <table className="w-full table-fixed border-collapse">
               {/* Only show headers for non-custom sheets */}
               {activeSheet.sheetType !== 'custom' && (
@@ -756,12 +848,12 @@ export const SpreadSheet = ({ staffRotaData }: SpreadSheetProps) => {
                 rows={state.rows}
                 columns={activeSheet.columns}
                 editingCell={state.editingCell}
-                isItemNameLocked={state.isItemNameLocked}
                 isPending={actions.isPending}
                 onCellChange={actions.handleCellChange}
                 onStartEditing={actions.startEditing}
                 onStopEditing={actions.stopEditing}
                 onDeleteRow={actions.handleDeleteRow}
+                onAddRow={actions.handleAddRow}
               />
             </table>
           </div>

@@ -1,28 +1,29 @@
 import type { ColumnDefinition, EditableRow, EditingCell } from '../types';
+import { Plus } from 'lucide-react';
 import { TableCell } from './TableCell';
 
 type TableBodyProps = {
   rows: EditableRow[];
   columns: ColumnDefinition[];
   editingCell: EditingCell;
-  isItemNameLocked: boolean;
   isPending: boolean;
   onCellChange: (rowId: number, column: string, value: string | number) => void;
   onStartEditing: (rowId: number, column: string) => void;
   onStopEditing: () => void;
   onDeleteRow: (rowId: number) => void;
+  onAddRow: () => void;
 };
 
 export const TableBody = ({
   rows,
   columns,
   editingCell,
-  isItemNameLocked,
   isPending,
   onCellChange,
   onStartEditing,
   onStopEditing,
   onDeleteRow,
+  onAddRow,
 }: TableBodyProps) => {
   // Filter out deleted rows - pagination is now handled by parent component
   const visibleRows = rows.filter(r => !r.isDeleted);
@@ -36,7 +37,6 @@ export const TableBody = ({
         row={row}
         column={columnDef}
         isEditing={isEditing}
-        isItemNameLocked={isItemNameLocked}
         onCellChange={onCellChange}
         onStartEditing={onStartEditing}
         onStopEditing={onStopEditing}
@@ -50,7 +50,7 @@ export const TableBody = ({
         {visibleRows.length === 0
           ? (
               <tr>
-                <td colSpan={columns.length + 1} className="px-6 py-16 text-center">
+                <td colSpan={(columns?.length || 0) + 1} className="px-6 py-16 text-center">
                   <div className="flex flex-col items-center gap-3">
                     <svg className="h-10 w-10 text-zinc-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -67,7 +67,7 @@ export const TableBody = ({
                   key={row.id}
                   className="group transition-colors hover:bg-zinc-900/30"
                 >
-                  {columns.map(column => renderCell(row, column))}
+                  {(Array.isArray(columns) ? columns : []).map(column => renderCell(row, column))}
                   <td className="border-b border-zinc-800/30 px-6 py-2.5">
                     <button
                       onClick={() => onDeleteRow(row.id)}
@@ -83,6 +83,19 @@ export const TableBody = ({
                 </tr>
               ))
             )}
+
+        <tr>
+          <td colSpan={(columns?.length || 0) + 1} className="border-t border-zinc-800/30 p-0">
+            <button
+              onClick={onAddRow}
+              disabled={isPending}
+              className="flex w-full items-center gap-2 px-6 py-2.5 text-left text-[13px] text-zinc-500 transition-colors hover:bg-zinc-900/50 hover:text-zinc-300 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add Row</span>
+            </button>
+          </td>
+        </tr>
       </tbody>
     </>
   );

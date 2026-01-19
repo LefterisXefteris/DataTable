@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import { auth } from '@clerk/nextjs/server';
 
-import { and, eq, gte, lte } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
-import { cache } from 'react';
+
 import { db } from '@/libs/DB';
-import { staffRota } from '@/models/Schema';
+import { customSheets } from '@/models/Schema';
 import { SpreadSheet } from '../../DataTableUI';
 
 // Enable caching for this route - revalidate every 5 minutes
@@ -26,19 +26,7 @@ export async function generateMetadata(props: {
   };
 }
 
-// Cached database query for staff rota
-const getStaffRotaData = cache(async (userId: string, weekStart: string, weekEnd: string) => {
-  return await db
-    .select()
-    .from(staffRota)
-    .where(
-      and(
-        eq(staffRota.userId, userId),
-        gte(staffRota.shiftDate, weekStart),
-        lte(staffRota.shiftDate, weekEnd),
-      ),
-    );
-});
+// ... other imports
 
 export default async function Dashboard() {
   // Get the current user from Clerk
@@ -49,28 +37,34 @@ export default async function Dashboard() {
     redirect('/sign-in');
   }
 
-  // Get current week start date (Monday) for staff rota
-  const getWeekStartDate = (date = new Date()) => {
-    const d = new Date(date);
-    const day = d.getDay();
-    const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Adjust when day is Sunday
-    d.setDate(diff);
-    return d.toISOString().split('T')[0] as string;
-  };
+  // Fetch sheets server-side
+  const userSheets = await db
+    .select()
+    .from(customSheets)
+    .where(eq(customSheets.userId, userId))
+    .orderBy(desc(customSheets.createdAt));
 
-  const weekStart = getWeekStartDate();
-  const weekStartDate = new Date(weekStart);
-  const weekEndDate = new Date(weekStartDate);
-  weekEndDate.setDate(weekEndDate.getDate() + 6);
-  const weekEnd = weekEndDate.toISOString().split('T')[0] as string;
+  // Transform for UI
+  const initialSheets = userSheets.map((dbSheet: any) => {
+    const displayRows = (dbSheet.rows || []).map((row: Record<string, any>, index: number) => ({
+      id: -(Date.now() + index), // Simple negative ID generation for display
+      isNew: false,
+      isDeleted: false,
+      ...row,
+    }));
 
-  // Only load Staff Rota - users can create custom sheets for everything else
-  // This query is cached using React's cache() function
-  const staffRotaData = await getStaffRotaData(userId, weekStart, weekEnd);
+    return {
+      id: Number(dbSheet.id), // Ensure number
+      name: dbSheet.sheetName,
+      data: displayRows,
+      columns: dbSheet.columns || [],
+      sheetType: 'custom',
+      isCore: false,
+      pagination: { pageSize: 50, currentPage: 1, type: 'none' }, // Default pagination
+    };
+  });
 
   return (
-    <SpreadSheet
-      staffRotaData={staffRotaData}
-    />
+    <SpreadSheet initialSheets={initialSheets as any} />
   );
 }

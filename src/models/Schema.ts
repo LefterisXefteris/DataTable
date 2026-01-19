@@ -6,7 +6,7 @@
  *
  * Important: All tables MUST have userId for multi-tenant isolation!
  */
-import { bigint, date, doublePrecision, foreignKey, jsonb, pgTable, serial, text, time, timestamp, varchar } from 'drizzle-orm/pg-core';
+import { bigint, date, doublePrecision, foreignKey, jsonb, pgTable, serial, text, timestamp, varchar } from 'drizzle-orm/pg-core';
 
 /**
  * Categories Table
@@ -44,35 +44,11 @@ export const tableData = pgTable('TableData', {
 ]);
 
 /**
- * StaffRota Table
- * Employee shift scheduling for hospitality staff
- *
- * Security: ALWAYS filter by userId in queries!
- * Common query: Get shifts for current week filtered by userId
- */
-export const staffRota = pgTable('StaffRota', {
-  id: serial().primaryKey().notNull(),
-  employeeName: varchar({ length: 255 }).notNull(),
-  position: varchar({ length: 100 }).notNull(), // Chef, Server, Manager, etc.
-  shiftDate: date().notNull(), // YYYY-MM-DD format
-  startTime: time().notNull(), // HH:MM:SS format
-  endTime: time().notNull(),
-  location: varchar({ length: 100 }), // Optional: Main Kitchen, Bar, etc.
-  status: varchar({ length: 50 }).notNull(), // Scheduled, Confirmed, Pending, Cancelled
-  userId: varchar('userId', { length: 255 }).notNull(), // ⚠️ CRITICAL: Multi-tenant isolation
-});
-
-/**
  * Subscriptions Table
  * Stripe subscription management for SaaS billing + WhatsApp group integration
  *
  * Plans: 'free', 'basic', 'pro', 'enterprise'
  * Status: 'active', 'inactive', 'canceled', 'past_due'
- *
- * WhatsApp Group Integration:
- * - Each user can link ONE WhatsApp group for notifications
- * - Group ID obtained from WhatsApp Cloud API after first successful send
- * - Invite code extracted from https://chat.whatsapp.com/XXX links
  *
  * Security: userId is UNIQUE - one subscription per user
  */
@@ -87,12 +63,6 @@ export const subscriptions = pgTable('Subscriptions', {
   status: varchar({ length: 50 }).notNull().default('inactive'), // Subscription status
   createdAt: timestamp('createdAt').defaultNow().notNull(),
   updatedAt: timestamp('updatedAt').defaultNow().notNull(),
-
-  // WhatsApp Group Integration Fields
-  whatsappGroupId: varchar('whatsappGroupId', { length: 255 }), // Format: 12036318651735114940g.us (obtained from API)
-  whatsappGroupInviteCode: varchar('whatsappGroupInviteCode', { length: 255 }), // Extracted from invite link
-  whatsappGroupName: varchar('whatsappGroupName', { length: 255 }), // User-provided display name
-  whatsappGroupLinkedAt: timestamp('whatsappGroupLinkedAt'), // When the group was linked
 });
 
 /**
@@ -158,4 +128,19 @@ export const customSheets = pgTable('CustomSheets', {
 
   createdAt: timestamp('createdAt').defaultNow().notNull(),
   updatedAt: timestamp('updatedAt').defaultNow().notNull(), // Update this on every modification
+});
+
+/**
+ * ChatMessages Table
+ * Stores AI chat history for each sheet
+ *
+ * Security: ALWAYS filter by userId!
+ */
+export const chatMessages = pgTable('ChatMessages', {
+  id: serial().primaryKey().notNull(),
+  sheetId: varchar('sheetId', { length: 255 }).notNull(), // Can be ID or string (e.g. 'core-inventory')
+  userId: varchar('userId', { length: 255 }).notNull(),
+  role: varchar({ length: 50 }).notNull(), // 'user' | 'assistant'
+  content: text().notNull(),
+  createdAt: timestamp('createdAt').defaultNow().notNull(),
 });

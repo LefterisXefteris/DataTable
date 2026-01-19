@@ -27,7 +27,7 @@ export const TableColumnHeaders = ({ columns }: TableColumnHeadersProps) => {
   return (
     <>
       <colgroup>
-        {columns.map(column => (
+        {(Array.isArray(columns) ? columns : []).map(column => (
           <col key={column.id} className={getColumnWidth(column)} />
         ))}
         <col className="w-32" />
@@ -35,7 +35,7 @@ export const TableColumnHeaders = ({ columns }: TableColumnHeadersProps) => {
       </colgroup>
       <thead className="sticky top-0 z-20 bg-zinc-900/95 backdrop-blur-sm">
         <tr className="border-b border-zinc-800">
-          {columns.map(column => (
+          {(Array.isArray(columns) ? columns : []).map(column => (
             <th key={column.id} className="border-r border-zinc-800/30 bg-zinc-900 px-6 py-3 text-left">
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-medium tracking-wide text-zinc-400">{column.name}</span>

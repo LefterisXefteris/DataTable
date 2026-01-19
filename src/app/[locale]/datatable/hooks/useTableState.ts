@@ -7,7 +7,6 @@ export const useTableState = (initialData: TableRow[], key?: string | number) =>
   const [hasChanges, setHasChanges] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-  const [isItemNameLocked, setIsItemNameLocked] = useState(true);
 
   // Track previous props to detect changes during render
   const [prevInitialData, setPrevInitialData] = useState(initialData);
@@ -42,8 +41,6 @@ export const useTableState = (initialData: TableRow[], key?: string | number) =>
     setError,
     success,
     setSuccess,
-    isItemNameLocked,
-    setIsItemNameLocked,
     markAsChanged,
   };
 };

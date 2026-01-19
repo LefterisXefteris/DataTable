@@ -25,6 +25,7 @@ export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }:
   const [columns, setColumns] = useState<ColumnDefinition[]>(initialColumns);
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
+  const [deletingColumnId, setDeletingColumnId] = useState<string | null>(null);
 
   // New column form state
   const [newColumnName, setNewColumnName] = useState('');
@@ -77,6 +78,7 @@ export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }:
     setEditColumnRequired(column.required || false);
     setEditColumnOptions(column.options?.join(', ') || '');
     setIsAddingNew(false); // Close add form if open
+    setDeletingColumnId(null); // Close delete confirmation if open
   };
 
   /**
@@ -122,13 +124,26 @@ export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }:
   };
 
   /**
-   * Deletes a column
+   * Initiates column deletion
    */
-  const handleDeleteColumn = (columnId: string) => {
-    // eslint-disable-next-line no-alert
-    if (window.confirm('Delete this column? Data in this column will be lost.')) {
-      setColumns(columns.filter(col => col.id !== columnId));
-    }
+  const handleInitiateDelete = (columnId: string) => {
+    setDeletingColumnId(columnId);
+    setEditingColumnId(null); // Close edit if open
+  };
+
+  /**
+   * Confirms column deletion
+   */
+  const handleConfirmDelete = (columnId: string) => {
+    setColumns(columns.filter(col => col.id !== columnId));
+    setDeletingColumnId(null);
+  };
+
+  /**
+   * Cancels column deletion
+   */
+  const handleCancelDelete = () => {
+    setDeletingColumnId(null);
   };
 
   /**
@@ -239,15 +254,18 @@ export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }:
                           )}
 
                           {/* Required checkbox */}
-                          <label className="flex items-center gap-2 text-sm text-zinc-300">
+                          <div className="flex items-center gap-2">
                             <input
+                              id="editColRequired"
                               type="checkbox"
                               checked={editColumnRequired}
                               onChange={e => setEditColumnRequired(e.target.checked)}
                               className="rounded border-zinc-700"
                             />
-                            Required field
-                          </label>
+                            <label htmlFor="editColRequired" className="text-sm text-zinc-300">
+                              Required field
+                            </label>
+                          </div>
 
                           {/* Actions */}
                           <div className="flex gap-2">
@@ -268,61 +286,95 @@ export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }:
                         </div>
                       </div>
                     )
-                  : (
-                    // Normal column display
-                      <div className="flex items-center gap-3 rounded-lg border border-zinc-700 bg-zinc-800/50 p-4">
-                        {/* Drag handle */}
-                        <GripVertical className="h-5 w-5 cursor-move text-zinc-500" />
-
-                        {/* Column info */}
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium text-white">{column.name}</span>
-                            {column.locked && (
-                              <Lock className="h-4 w-4 text-yellow-500" />
-                            )}
-                            {column.required && (
-                              <span className="rounded bg-red-500/20 px-2 py-0.5 text-xs text-red-400">
-                                Required
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-1 flex items-center gap-2 text-sm text-zinc-400">
-                            <span className="capitalize">{column.type}</span>
-                            {column.type === 'dropdown' && column.options && (
-                              <span className="text-zinc-500">
-                                •
-                                {' '}
-                                {column.options.length}
-                                {' '}
-                                options
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Actions */}
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => handleStartEdit(column)}
-                            className="rounded p-2 text-zinc-400 hover:bg-zinc-700 hover:text-white"
-                            title="Edit column"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
-
-                          {!column.locked && (
-                            <button
-                              onClick={() => handleDeleteColumn(column.id)}
-                              className="rounded p-2 text-zinc-400 hover:bg-red-500/20 hover:text-red-400"
-                              title="Delete column"
+                  : deletingColumnId === column.id
+                    ? (
+                        // Delete confirmation
+                        <div className="rounded-lg border border-red-500/50 bg-red-500/10 p-4">
+                          <h3 className="mb-2 font-medium text-red-400">Delete Column?</h3>
+                          <p className="mb-4 text-sm text-zinc-300">
+                            Are you sure you want to delete
+                            {' '}
+                            <span className="font-semibold text-white">
+                              "
+                              {column.name}
+                              "
+                            </span>
+                            ?
+                            This action cannot be undone.
+                          </p>
+                          <div className="flex gap-2">
+                            <Button
+                              onClick={() => handleConfirmDelete(column.id)}
+                              className="flex-1 bg-red-600 hover:bg-red-500"
+                              size="sm"
                             >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          )}
+                              Delete
+                            </Button>
+                            <Button
+                              onClick={handleCancelDelete}
+                              variant="outline"
+                              size="sm"
+                            >
+                              Cancel
+                            </Button>
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )
+                    : (
+                  // Normal column display
+                        <div className="flex items-center gap-3 rounded-lg border border-zinc-700 bg-zinc-800/50 p-4">
+                          {/* Drag handle */}
+                          <GripVertical className="h-5 w-5 cursor-move text-zinc-500" />
+
+                          {/* Column info */}
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium text-white">{column.name}</span>
+                              {column.locked && (
+                                <Lock className="h-4 w-4 text-yellow-500" />
+                              )}
+                              {column.required && (
+                                <span className="rounded bg-red-500/20 px-2 py-0.5 text-xs text-red-400">
+                                  Required
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1 flex items-center gap-2 text-sm text-zinc-400">
+                              <span className="capitalize">{column.type}</span>
+                              {column.type === 'dropdown' && column.options && (
+                                <span className="text-zinc-500">
+                                  •
+                                  {' '}
+                                  {column.options.length}
+                                  {' '}
+                                  options
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Actions */}
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => handleStartEdit(column)}
+                              className="rounded p-2 text-zinc-400 hover:bg-zinc-700 hover:text-white"
+                              title="Edit column"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+
+                            {!column.locked && (
+                              <button
+                                onClick={() => handleInitiateDelete(column.id)}
+                                className="rounded p-2 text-zinc-400 hover:bg-red-500/20 hover:text-red-400"
+                                title="Delete column"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
               </div>
             ))}
           </div>

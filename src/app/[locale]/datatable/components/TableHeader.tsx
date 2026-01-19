@@ -1,39 +1,31 @@
-import { AlertCircle, Camera, CheckCircle2, Download, Loader2, Lock, LockOpen, MessageCircle, Plus, Save, Settings, Sparkles } from 'lucide-react';
+import { AlertCircle, Camera, CheckCircle2, Cloud, Download, Loader2, Mail, Settings, Sparkles } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
 type TableHeaderProps = {
   hasChanges: boolean;
-  isItemNameLocked: boolean;
   isPending: boolean;
   error: string | null;
   success: boolean;
-  onLockToggle: () => void;
-  onAddRow: () => void;
   onSave: () => void;
   onExport?: () => void;
-  onSendWhatsApp?: () => void;
   onImageUpload?: () => void;
   onManageColumns?: () => void;
   onChatToggle?: () => void;
-  isStaffRota?: boolean;
+  onSendEmail?: () => void;
 };
 
 export const TableHeader = ({
   hasChanges,
-  isItemNameLocked,
   isPending,
   error,
   success,
-  onLockToggle,
-  onAddRow,
-  onSave,
+  onSave: _onSave,
   onExport,
-  onSendWhatsApp,
   onImageUpload,
   onManageColumns,
   onChatToggle,
-  isStaffRota,
+  onSendEmail,
 }: TableHeaderProps) => {
   return (
     <div className="sticky top-0 z-10 border-b border-zinc-800/50 bg-zinc-900/95 px-4 py-2 backdrop-blur-sm">
@@ -44,18 +36,6 @@ export const TableHeader = ({
           </span>
         )}
         <div className={`flex flex-wrap items-center gap-2 ${!hasChanges ? 'ml-auto' : ''}`}>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onLockToggle}
-            className={`h-8 border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 ${
-              isItemNameLocked ? '' : 'text-amber-500/70 hover:text-amber-500'
-            }`}
-          >
-            {isItemNameLocked ? <Lock className="mr-2 h-3.5 w-3.5" /> : <LockOpen className="mr-2 h-3.5 w-3.5" />}
-            <span className="hidden text-xs sm:inline">{isItemNameLocked ? 'Locked' : 'Unlocked'}</span>
-          </Button>
-
           {onManageColumns && (
             <Button
               variant="outline"
@@ -68,17 +48,6 @@ export const TableHeader = ({
             </Button>
           )}
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onAddRow}
-            disabled={isPending}
-            className="h-8 border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-          >
-            <Plus className="mr-2 h-3.5 w-3.5" />
-            <span className="hidden text-xs sm:inline">Add Row</span>
-          </Button>
-
           {onImageUpload && (
             <Button
               variant="outline"
@@ -88,18 +57,6 @@ export const TableHeader = ({
             >
               <Camera className="mr-2 h-3.5 w-3.5" />
               <span className="hidden text-xs sm:inline">Photo</span>
-            </Button>
-          )}
-
-          {isStaffRota && onSendWhatsApp && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onSendWhatsApp}
-              className="h-8 border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-            >
-              <MessageCircle className="mr-2 h-3.5 w-3.5" />
-              <span className="hidden text-xs sm:inline">WhatsApp</span>
             </Button>
           )}
 
@@ -115,6 +72,18 @@ export const TableHeader = ({
             </Button>
           )}
 
+          {onSendEmail && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onSendEmail}
+              className="h-8 border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+            >
+              <Mail className="mr-2 h-3.5 w-3.5" />
+              <span className="hidden text-xs sm:inline">Send Email</span>
+            </Button>
+          )}
+
           {onChatToggle && (
             <Button
               variant="outline"
@@ -127,15 +96,28 @@ export const TableHeader = ({
             </Button>
           )}
 
-          <Button
-            size="sm"
-            onClick={onSave}
-            disabled={!hasChanges || isPending}
-            className="h-8 bg-zinc-100 text-zinc-900 hover:bg-white disabled:bg-zinc-800 disabled:text-zinc-600"
-          >
-            {isPending ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-2 h-3.5 w-3.5" />}
-            <span className="hidden text-xs sm:inline">{isPending ? 'Saving...' : 'Save'}</span>
-          </Button>
+          <div className="flex h-8 items-center gap-2 px-2 text-xs font-medium text-zinc-400">
+            {isPending || (hasChanges && !success)
+              ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />
+                    <span className="text-amber-500">Saving...</span>
+                  </>
+                )
+              : success
+                ? (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                      <span className="text-emerald-500">Saved</span>
+                    </>
+                  )
+                : (
+                    <>
+                      <Cloud className="h-3.5 w-3.5" />
+                      <span>All changes saved</span>
+                    </>
+                  )}
+          </div>
         </div>
         {(error || success) && (
           <div className="flex items-center">
