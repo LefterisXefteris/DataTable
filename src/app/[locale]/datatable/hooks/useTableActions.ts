@@ -2,13 +2,10 @@ import type { ColumnDefinition, EditableRow, EditingCell } from '../types';
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 import {
-  batchUpdateBookingRows,
   batchUpdateRows,
   batchUpdateStaffRotaRows,
-  createBookingRow,
   createRow,
   createStaffRotaRow,
-  deleteBookingRow,
   deleteRow,
   deleteStaffRotaRow,
 } from '../../DataTable';
@@ -24,8 +21,9 @@ type UseTableActionsProps = {
   setError: React.Dispatch<React.SetStateAction<string | null>>;
   setSuccess: React.Dispatch<React.SetStateAction<boolean>>;
   markAsChanged: () => void;
-  sheetType: 'inventory' | 'staffRota' | 'bookings';
+  sheetType: 'inventory' | 'staffRota' | 'custom';
   columns: ColumnDefinition[];
+  sheetId?: number | string; // For custom sheets
 };
 
 export const useTableActions = ({
@@ -41,6 +39,7 @@ export const useTableActions = ({
   markAsChanged,
   sheetType,
   columns,
+  sheetId,
 }: UseTableActionsProps) => {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -94,12 +93,13 @@ export const useTableActions = ({
 
     // Initialize columns with default values based on type
     columns.forEach((col) => {
-      if (col.type === 'number') {
-        newRow[col.id] = 0;
-      } else if (col.type === 'date') {
+      // Initialize all fields as empty strings (even numbers) to be "neutral"
+      // The Type definition (EditableRow) supports strings for input fields
+      newRow[col.id] = '';
+
+      // Explicitly set dates to null if needed, but '' usually works for inputs too
+      if (col.type === 'date') {
         newRow[col.id] = null;
-      } else {
-        newRow[col.id] = '';
       }
     });
 
@@ -178,34 +178,91 @@ export const useTableActions = ({
             }
           }
         } else if (sheetType === 'staffRota') {
+          // Since Staff Rota columns are now customizable, we need to map columns dynamically
+          // Build a mapping of current columns to expected database columns
+          const getColumnValue = (row: any, possibleNames: string[], defaultValue: any = '') => {
+            for (const name of possibleNames) {
+              if (row[name] !== undefined && row[name] !== null && row[name] !== '') {
+                return row[name];
+              }
+            }
+            return defaultValue;
+          };
+
           // Create new staff rota rows
           for (const row of newRows) {
-            const result = await createStaffRotaRow({
-              employeeName: row.employeeName as string,
-              position: row.position as string,
-              shiftDate: row.shiftDate as string,
-              startTime: row.startTime as string,
-              endTime: row.endTime as string,
-              location: row.location as string | null,
-              status: row.status as string,
-            });
+            try {
+              // Helper to ensure valid time format (HH:MM) or default
+              const getValidTime = (value: any, defaultTime: string): string => {
+                if (!value || value === '' || value === null) {
+                  return defaultTime;
+                }
+                // Check if it's a valid time format (basic check)
+                if (typeof value === 'string' && value.match(/^\d{1,2}:\d{2}/)) {
+                  return value;
+                }
+                return defaultTime;
+              };
 
-            if (!result.success) {
-              throw new Error(result.error || 'Failed to create staff rota row');
+              // Helper to ensure valid date format or default to today
+              const getValidDate = (value: any): string => {
+                if (!value || value === '' || value === null) {
+                  return new Date().toISOString().split('T')[0] as string;
+                }
+                return String(value);
+              };
+
+              const staffRotaData = {
+                employeeName: String(getColumnValue(row, ['employeeName', 'employee', 'name', 'Employee Name'], 'Employee') || 'Employee'),
+                position: String(getColumnValue(row, ['position', 'role', 'Position'], 'Staff') || 'Staff'),
+                shiftDate: getValidDate(getColumnValue(row, ['shiftDate', 'date', 'Shift Date'], null)),
+                startTime: getValidTime(getColumnValue(row, ['startTime', 'start', 'Start Time'], null), '09:00'),
+                endTime: getValidTime(getColumnValue(row, ['endTime', 'end', 'End Time'], null), '17:00'),
+                location: getColumnValue(row, ['location', 'Location'], null) || null,
+                status: String(getColumnValue(row, ['status', 'Status'], 'Scheduled') || 'Scheduled'),
+              };
+
+              const result = await createStaffRotaRow(staffRotaData);
+
+              if (!result.success) {
+                throw new Error(result.error || 'Failed to create staff rota row');
+              }
+            } catch (err) {
+              throw new Error(`Failed to create staff rota row: ${err instanceof Error ? err.message : 'Unknown error'}`);
             }
           }
 
           // Update existing staff rota rows
           if (updatedRows.length > 0) {
+            // Helper to ensure valid time format (HH:MM) or default
+            const getValidTime = (value: any, defaultTime: string): string => {
+              if (!value || value === '' || value === null) {
+                return defaultTime;
+              }
+              // Check if it's a valid time format (basic check)
+              if (typeof value === 'string' && value.match(/^\d{1,2}:\d{2}/)) {
+                return value;
+              }
+              return defaultTime;
+            };
+
+            // Helper to ensure valid date format or default to today
+            const getValidDate = (value: any): string => {
+              if (!value || value === '' || value === null) {
+                return new Date().toISOString().split('T')[0] as string;
+              }
+              return String(value);
+            };
+
             const updates = updatedRows.map(row => ({
               id: row.id,
-              employeeName: row.employeeName as string,
-              position: row.position as string,
-              shiftDate: row.shiftDate as string,
-              startTime: row.startTime as string,
-              endTime: row.endTime as string,
-              location: row.location as string | null,
-              status: row.status as string,
+              employeeName: String(getColumnValue(row, ['employeeName', 'employee', 'name', 'Employee Name'], 'Employee') || 'Employee'),
+              position: String(getColumnValue(row, ['position', 'role', 'Position'], 'Staff') || 'Staff'),
+              shiftDate: getValidDate(getColumnValue(row, ['shiftDate', 'date', 'Shift Date'], null)),
+              startTime: getValidTime(getColumnValue(row, ['startTime', 'start', 'Start Time'], null), '09:00'),
+              endTime: getValidTime(getColumnValue(row, ['endTime', 'end', 'End Time'], null), '17:00'),
+              location: getColumnValue(row, ['location', 'Location'], null) || null,
+              status: String(getColumnValue(row, ['status', 'Status'], 'Scheduled') || 'Scheduled'),
             }));
 
             const result = await batchUpdateStaffRotaRows(updates);
@@ -221,53 +278,47 @@ export const useTableActions = ({
               throw new Error(result.error || 'Failed to delete staff rota row');
             }
           }
-        } else if (sheetType === 'bookings') {
-          // Create new booking rows
-          for (const row of newRows) {
-            const result = await createBookingRow({
-              customerName: row.customerName as string,
-              numberOfPeople: row.numberOfPeople as number,
-              allergies: row.allergies as string | null,
-              bookingDate: row.bookingDate as string,
-              bookingTime: row.bookingTime as string,
-              phoneNumber: row.phoneNumber as string | null,
-              email: row.email as string | null,
-              specialRequests: row.specialRequests as string | null,
-              status: row.status as string,
+        } else if (sheetType === 'custom') {
+          // Save custom sheet to database via API
+          if (!sheetId || typeof sheetId !== 'number') {
+            setError('Invalid sheet ID for custom sheet. Custom sheets must have a numeric ID.');
+            return;
+          }
+
+          // Convert rows to the format expected by API
+          // Remove internal properties (isNew, isDeleted, etc.)
+          const cleanedRows = rows
+            .filter(r => !r.isDeleted) // Remove deleted rows
+            .map((row) => {
+              // Remove internal tracking properties
+              const { id, isNew, isDeleted, ...cleanRow } = row;
+              return cleanRow;
             });
 
-            if (!result.success) {
-              throw new Error(result.error || 'Failed to create booking row');
-            }
+          // Update custom sheet via API
+          const response = await fetch(`/api/custom-sheets/${sheetId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              rows: cleanedRows,
+            }),
+          });
+
+          if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.error || 'Failed to save custom sheet');
           }
 
-          // Update existing booking rows
-          if (updatedRows.length > 0) {
-            const updates = updatedRows.map(row => ({
-              id: row.id,
-              customerName: row.customerName as string,
-              numberOfPeople: row.numberOfPeople as number,
-              allergies: row.allergies as string | null,
-              bookingDate: row.bookingDate as string,
-              bookingTime: row.bookingTime as string,
-              phoneNumber: row.phoneNumber as string | null,
-              email: row.email as string | null,
-              specialRequests: row.specialRequests as string | null,
-              status: row.status as string,
+          const result = await response.json();
+          // Update local rows with saved data to ensure IDs are synced
+          if (result.success && result.data?.rows) {
+            const savedRows = result.data.rows.map((row: any, index: number) => ({
+              ...row,
+              id: -(Date.now() + index + Math.random() * 1000),
+              isNew: false,
+              isDeleted: false,
             }));
-
-            const result = await batchUpdateBookingRows(updates);
-            if (!result.success) {
-              throw new Error(result.error || 'Failed to update booking rows');
-            }
-          }
-
-          // Delete booking rows
-          for (const rowId of deletedRowIds) {
-            const result = await deleteBookingRow(rowId);
-            if (!result.success) {
-              throw new Error(result.error || 'Failed to delete booking row');
-            }
+            setRows(savedRows);
           }
         }
 

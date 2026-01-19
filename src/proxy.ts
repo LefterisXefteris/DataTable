@@ -11,6 +11,8 @@ const handleI18nRouting = createMiddleware(routing);
 const isProtectedRoute = createRouteMatcher([
   '/dashboard(.*)',
   '/:locale/dashboard(.*)',
+  '/pricing(.*)',
+  '/:locale/pricing(.*)',
 ]);
 
 const isAuthPage = createRouteMatcher([
@@ -38,6 +40,11 @@ export default async function proxy(
   request: NextRequest,
   event: NextFetchEvent,
 ) {
+  // For API routes, run Clerk middleware but skip i18n routing
+  if (request.nextUrl.pathname.startsWith('/api/')) {
+    return clerkMiddleware()(request, event);
+  }
+
   // Verify the request with Arcjet
   // Use `process.env` instead of Env to reduce bundle size in middleware
   if (process.env.ARCJET_KEY) {
@@ -53,8 +60,8 @@ export default async function proxy(
     isAuthPage(request) || isProtectedRoute(request)
   ) {
     return clerkMiddleware(async (auth, req) => {
-      if (isProtectedRoute(req)) {
-        const locale = req.nextUrl.pathname.match(/(\/.*)\/dashboard/)?.at(1) ?? '';
+      if (req.nextUrl.pathname.includes('/dashboard')) {
+        const locale = req.nextUrl.pathname.match(/(\/.*?)\/dashboard/)?.at(1) ?? '';
 
         const signInUrl = new URL(`${locale}/sign-in`, req.url);
 

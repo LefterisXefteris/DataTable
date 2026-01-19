@@ -1,7 +1,9 @@
 'use client';
 
 import { SignOutButton, useUser } from '@clerk/nextjs';
-import { Calendar, LogOut, Mail, Settings, Shield, User } from 'lucide-react';
+import { Calendar, CreditCard, LogOut, Mail, Settings, Shield, User, Zap } from 'lucide-react';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -20,6 +22,23 @@ type UserProfileSidebarProps = {
 
 export function UserProfileSidebar({ open, onOpenChange }: UserProfileSidebarProps) {
   const { user, isLoaded } = useUser();
+  const [subscription, setSubscription] = useState<any>(null);
+  const [loadingSubscription, setLoadingSubscription] = useState(true);
+
+  useEffect(() => {
+    if (open && isLoaded) {
+      fetch('/api/subscription')
+        .then(res => res.json())
+        .then((data) => {
+          setSubscription(data);
+          setLoadingSubscription(false);
+        })
+        .catch((error) => {
+          console.error('Error fetching subscription:', error);
+          setLoadingSubscription(false);
+        });
+    }
+  }, [open, isLoaded]);
 
   if (!isLoaded) {
     return null;
@@ -136,6 +155,60 @@ export function UserProfileSidebar({ open, onOpenChange }: UserProfileSidebarPro
               </div>
             </div>
           </div>
+        </div>
+
+        <Separator className="my-8 bg-zinc-800" />
+
+        {/* Subscription Status */}
+        <div className="space-y-6">
+          <h4 className="text-sm font-semibold tracking-wide text-zinc-500 uppercase">
+            Subscription
+          </h4>
+
+          {loadingSubscription
+            ? (
+                <div className="flex items-center justify-center rounded-lg bg-zinc-800/50 p-6">
+                  <div className="h-6 w-6 animate-spin rounded-full border-2 border-red-500 border-t-transparent" />
+                </div>
+              )
+            : (
+                <>
+                  <div className="flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/10 p-4">
+                    <Zap className="mt-0.5 h-5 w-5 text-red-500" />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-zinc-400">Current Plan</p>
+                      <p className="mt-1 text-lg font-semibold text-zinc-100 capitalize">
+                        {subscription?.plan || 'Free'}
+                      </p>
+                      {subscription?.status && subscription.status !== 'active' && (
+                        <p className="mt-1 text-xs text-yellow-500">
+                          Status:
+                          {' '}
+                          {subscription.status}
+                        </p>
+                      )}
+                      {subscription?.stripeCurrentPeriodEnd && (
+                        <p className="mt-1 text-xs text-zinc-500">
+                          Renews:
+                          {' '}
+                          {new Date(subscription.stripeCurrentPeriodEnd).toLocaleDateString()}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <Link href="/pricing">
+                    <Button
+                      variant="outline"
+                      className="w-full justify-start border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 hover:text-red-300"
+                      onClick={() => onOpenChange(false)}
+                    >
+                      <CreditCard className="mr-2 h-4 w-4" />
+                      {subscription?.plan === 'free' ? 'Upgrade Plan' : 'Manage Subscription'}
+                    </Button>
+                  </Link>
+                </>
+              )}
         </div>
 
         <Separator className="my-8 bg-zinc-800" />

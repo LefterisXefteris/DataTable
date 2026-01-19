@@ -1,0 +1,132 @@
+
+/Users/lefterisgilmaz/Desktop/DataTable/CACHING.md
+   34:26  error  Parsing error: ';' expected
+  202:26  error  Parsing error: ';' expected
+
+/Users/lefterisgilmaz/Desktop/DataTable/CLAUDE.md
+  132:8  error  Parsing error: ';' expected
+
+/Users/lefterisgilmaz/Desktop/DataTable/DATABASE.md
+   21:29  error  Parsing error: ';' expected
+   44:6   error  Parsing error: Unexpected keyword or identifier
+   79:6   error  Parsing error: Unexpected keyword or identifier
+  122:6   error  Parsing error: Unexpected keyword or identifier
+  183:22  error  Parsing error: Unexpected token '|'
+  261:6   error  Parsing error: Unexpected keyword or identifier
+
+/Users/lefterisgilmaz/Desktop/DataTable/DEVELOPER_GUIDE.md
+  113:9  error  Parsing error: ';' expected
+
+/Users/lefterisgilmaz/Desktop/DataTable/QUICK_REFERENCE.md
+  215:8   error  Parsing error: ';' expected
+  246:12  error  Parsing error: '>' expected
+  261:19  error  Parsing error: ';' expected
+  368:1   error  React Hook "useEffect" cannot be called at the top level. React Hooks must be called in a React function component or a custom React Hook function  react-hooks/rules-of-hooks
+
+/Users/lefterisgilmaz/Desktop/DataTable/TROUBLESHOOTING.md
+  171:35  error  Parsing error: Expression expected
+  216:40  error  Parsing error: Invalid character
+  426:30  error  Parsing error: Declaration or statement expected
+  490:1   error  React Hook "useEffect" cannot be called at the top level. React Hooks must be called in a React function component or a custom React Hook function  react-hooks/rules-of-hooks
+
+/Users/lefterisgilmaz/Desktop/DataTable/src/app/[locale]/(auth)/dashboard/page.tsx
+  31:3  error  Unexpected console statement. Only these console methods are allowed: warn, error  no-console
+
+/Users/lefterisgilmaz/Desktop/DataTable/src/app/[locale]/(auth)/dashboard/settings/page.tsx
+   32:5   error  'fetchLinkedGroup' was used before it was defined  ts/no-use-before-define
+  134:25  error  A form label must be associated with a control     jsx-a11y/label-has-associated-control
+
+/Users/lefterisgilmaz/Desktop/DataTable/src/app/[locale]/DataTableUI.tsx
+   87:11  warning  Do not call the 'set' function 'setSheets' of 'useState' directly in 'useEffect'                react-hooks-extra/no-direct-set-state-in-use-effect
+  633:11  error    Unexpected console statement. Only these console methods are allowed: warn, error               no-console
+  659:15  error    Visible, non-interactive elements with click handlers must have at least one keyboard listener  jsx-a11y/click-events-have-key-events
+  659:15  error    Elements with the 'button' interactive role must be tabbable                                    jsx-a11y/interactive-supports-focus
+  685:25  error    The autoFocus prop should not be used, as it can reduce usability and accessibility for users   jsx-a11y/no-autofocus
+
+/Users/lefterisgilmaz/Desktop/DataTable/src/app/[locale]/datatable/README.md
+  104:6   error  Parsing error: '>' expected
+  126:62  error  Parsing error: Expression expected
+  199:15  error  React Hook "useTableState" cannot be called at the top level. React Hooks must be called in a React function component or a custom React Hook function       react-hooks/rules-of-hooks
+  214:17  error  React Hook "useTableActions" cannot be called at the top level. React Hooks must be called in a React function component or a custom React Hook function     react-hooks/rules-of-hooks
+  236:5   error  React Hook "useSheetManagement" cannot be called at the top level. React Hooks must be called in a React function component or a custom React Hook function  react-hooks/rules-of-hooks
+
+/Users/lefterisgilmaz/Desktop/DataTable/src/app/[locale]/datatable/hooks/useSheetManagement.ts
+  116:7   error  'handleCancelRename' was used before it was defined  ts/no-use-before-define
+  166:23  error  Unexpected confirm                                   no-alert
+
+/Users/lefterisgilmaz/Desktop/DataTable/src/app/[locale]/datatable/hooks/useTableActions.ts
+  195:15  error  Unexpected console statement. Only these console methods are allowed: warn, error  no-console
+
+/Users/lefterisgilmaz/Desktop/DataTable/src/app/[locale]/datatable/hooks/useTableState.ts
+  15:5  error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+/Users/lefterisgilmaz/Desktop/DataTable/src/app/[locale]/datatable/hooks/useTableState.ts:15:5
+  13 |   // This ensures sheets are isolated and don't leak data/state
+  14 |   useEffect(() => {
+> 15 |     setRows(initialData);
+     |     ^^^^^^^ Avoid calling setState() directly within an effect
+  16 |     setHasChanges(false);
+  17 |     setEditingCell(null);
+  18 |     setError(null);  react-hooks/set-state-in-effect
+  15:5  warning  Do not call the 'set' function 'setRows' of 'useState' directly in 'useEffect'                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           react-hooks-extra/no-direct-set-state-in-use-effect
+  16:5  warning  Do not call the 'set' function 'setHasChanges' of 'useState' directly in 'useEffect'                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     react-hooks-extra/no-direct-set-state-in-use-effect
+  17:5  warning  Do not call the 'set' function 'setEditingCell' of 'useState' directly in 'useEffect'                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    react-hooks-extra/no-direct-set-state-in-use-effect
+  18:5  warning  Do not call the 'set' function 'setError' of 'useState' directly in 'useEffect'                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          react-hooks-extra/no-direct-set-state-in-use-effect
+  19:5  warning  Do not call the 'set' function 'setSuccess' of 'useState' directly in 'useEffect'                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        react-hooks-extra/no-direct-set-state-in-use-effect
+
+/Users/lefterisgilmaz/Desktop/DataTable/src/app/[locale]/datatable/utils/pagination.ts
+  38:7  error  Unexpected lexical declaration in case block  no-case-declarations
+  39:7  error  Unexpected lexical declaration in case block  no-case-declarations
+
+/Users/lefterisgilmaz/Desktop/DataTable/src/app/api/README.md
+  120:19  error  Parsing error: Unexpected token '...'
+  152:5   error  Parsing error: Unexpected token '...'
+  170:5   error  Parsing error: Unexpected token '...'
+  195:5   error  Parsing error: Unexpected token '...'
+  234:17  error  Parsing error: Unexpected token '...'
+  400:13  error  Parsing error: Unexpected token '...'
+  459:7   error  Parsing error: Identifier 'response' has already been declared
+
+/Users/lefterisgilmaz/Desktop/DataTable/src/components/ColumnManagerModal.tsx
+  190:29  error  A form label must be associated with a control  jsx-a11y/label-has-associated-control
+  203:29  error  A form label must be associated with a control  jsx-a11y/label-has-associated-control
+  225:31  error  A form label must be associated with a control  jsx-a11y/label-has-associated-control
+
+/Users/lefterisgilmaz/Desktop/DataTable/src/components/DataTableChat.tsx
+  41:18  warning  To prevent re-computation, consider using lazy initial state for useState calls that involve function calls. Ex: 'useState(() => getValue())'  react/prefer-use-state-lazy-initialization
+
+/Users/lefterisgilmaz/Desktop/DataTable/src/components/FlexibleImageUploadModal.tsx
+  327:45  warning  Do not use item index in the array as its key  react/no-array-index-key
+  329:50  warning  Do not use item index in the array as its key  react/no-array-index-key
+
+/Users/lefterisgilmaz/Desktop/DataTable/src/components/ImageUploadModal.tsx
+  263:52  warning  Do not use item index in the array as its key  react/no-array-index-key
+
+/Users/lefterisgilmaz/Desktop/DataTable/src/components/ui/button.tsx
+   8:24  warning  Classname 'focus-visible:ring-ring' is not a Tailwind CSS class!                                                                tailwindcss/no-custom-classname
+   8:24  warning  Classname 'bg-primary' is not a Tailwind CSS class!                                                                             tailwindcss/no-custom-classname
+   8:24  warning  Classname 'text-primary-foreground' is not a Tailwind CSS class!                                                                tailwindcss/no-custom-classname
+   8:24  warning  Classname 'hover:bg-primary/90' is not a Tailwind CSS class!                                                                    tailwindcss/no-custom-classname
+   8:24  warning  Classname 'bg-destructive' is not a Tailwind CSS class!                                                                         tailwindcss/no-custom-classname
+   8:24  warning  Classname 'text-destructive-foreground' is not a Tailwind CSS class!                                                            tailwindcss/no-custom-classname
+   8:24  warning  Classname 'hover:bg-destructive/90' is not a Tailwind CSS class!                                                                tailwindcss/no-custom-classname
+   8:24  warning  Classname 'border-input' is not a Tailwind CSS class!                                                                           tailwindcss/no-custom-classname
+   8:24  warning  Classname 'bg-background' is not a Tailwind CSS class!                                                                          tailwindcss/no-custom-classname
+   8:24  warning  Classname 'hover:bg-accent' is not a Tailwind CSS class!                                                                        tailwindcss/no-custom-classname
+   8:24  warning  Classname 'hover:text-accent-foreground' is not a Tailwind CSS class!                                                           tailwindcss/no-custom-classname
+   8:24  warning  Classname 'bg-secondary' is not a Tailwind CSS class!                                                                           tailwindcss/no-custom-classname
+   8:24  warning  Classname 'text-secondary-foreground' is not a Tailwind CSS class!                                                              tailwindcss/no-custom-classname
+   8:24  warning  Classname 'hover:bg-secondary/80' is not a Tailwind CSS class!                                                                  tailwindcss/no-custom-classname
+   8:24  warning  Classname 'hover:bg-accent' is not a Tailwind CSS class!                                                                        tailwindcss/no-custom-classname
+   8:24  warning  Classname 'hover:text-accent-foreground' is not a Tailwind CSS class!                                                           tailwindcss/no-custom-classname
+   8:24  warning  Classname 'text-primary' is not a Tailwind CSS class!                                                                           tailwindcss/no-custom-classname
+  54:18  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+✖ 74 problems (46 errors, 28 warnings)
+

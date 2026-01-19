@@ -1,55 +1,82 @@
 'use client';
 
-import { Loader2, MessageCircle, X } from 'lucide-react';
+import { AlertCircle, Link as LinkIcon, MessageCircle, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from './ui/button';
 
-type WhatsAppGroup = {
-  id: string;
-  name: string;
-};
-
 type WhatsAppGroupSelectorProps = {
   onClose: () => void;
-  onSend: (groupName: string) => void;
+  onSend: () => void;
+  onLinkGroup?: () => void; // Optional callback to open link modal
 };
 
-export function WhatsAppGroupSelector({ onClose, onSend }: WhatsAppGroupSelectorProps) {
-  const [groups, setGroups] = useState<WhatsAppGroup[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedGroup, setSelectedGroup] = useState<string>('');
+type LinkedGroup = {
+  groupId: string | null;
+  groupName: string | null;
+  inviteCode: string | null;
+  linkedAt: Date | null;
+  isLinked: boolean;
+} | null;
 
-  const fetchGroups = async () => {
+export function WhatsAppGroupSelector({
+  onClose,
+  onSend,
+  onLinkGroup,
+}: WhatsAppGroupSelectorProps) {
+  const [linkedGroup, setLinkedGroup] = useState<LinkedGroup>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchLinkedGroup = async () => {
+    setIsLoading(true);
+    setError(null);
+
     try {
-      const response = await fetch('/api/whatsapp/groups');
+      const response = await fetch('/api/whatsapp/group');
       const data = await response.json();
 
       if (data.success) {
-        setGroups(data.groups);
-        // Auto-select first group
-        if (data.groups.length > 0) {
-          setSelectedGroup(data.groups[0].name);
-        }
+        setLinkedGroup(data.data);
       } else {
-        setError(data.error || 'Failed to load groups');
+        setError(data.error || 'Failed to fetch linked group');
       }
-    } catch {
-      setError('Failed to connect to WhatsApp');
+    } catch (err) {
+      console.error('Error fetching linked group:', err);
+      setError('Failed to load WhatsApp group info');
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   };
 
+  // Fetch linked group on mount
   useEffect(() => {
-    fetchGroups();
+    fetchLinkedGroup();
   }, []);
 
   const handleSend = () => {
-    if (selectedGroup) {
-      onSend(selectedGroup);
+    onSend();
+  };
+
+  const handleLinkGroup = () => {
+    if (onLinkGroup) {
+      onLinkGroup();
+    } else {
+      // Fallback: redirect to settings page
+      window.location.href = '/dashboard/settings';
     }
   };
+
+  if (isLoading) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+        <div className="relative w-full max-w-md rounded-lg border border-zinc-800 bg-zinc-900 p-6 shadow-xl">
+          <div className="mb-4 text-center">
+            <p className="text-zinc-400">Loading...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
@@ -66,69 +93,71 @@ export function WhatsAppGroupSelector({ onClose, onSend }: WhatsAppGroupSelector
           <h2 className="text-xl font-semibold text-white">Send to WhatsApp</h2>
         </div>
 
-        {loading
+        {error
           ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+              <div className="mb-4 rounded-lg border border-red-500/50 bg-red-500/10 p-3">
+                <p className="text-sm text-red-400">{error}</p>
               </div>
             )
-          : error
+          : linkedGroup && linkedGroup.isLinked
             ? (
-                <div className="rounded-lg border border-red-500/50 bg-red-500/10 p-4">
-                  <p className="text-sm text-red-400">{error}</p>
-                  <p className="mt-2 text-xs text-zinc-400">
-                    Make sure WhatsApp is connected. Run: npm run whatsapp:init
-                  </p>
-                </div>
-              )
-            : groups.length === 0
-              ? (
-                  <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-4">
-                    <p className="text-sm text-amber-400">No WhatsApp groups found</p>
-                    <p className="mt-2 text-xs text-zinc-400">
-                      Please add some groups to your WhatsApp account first
+              // Group is linked - show send button
+                <div>
+                  <div className="mb-4 rounded-lg border border-green-500/30 bg-green-500/10 p-3">
+                    <p className="text-sm text-green-400">
+                      Sending to:
+                      {' '}
+                      <span className="font-semibold">
+                        {linkedGroup.groupName || 'WhatsApp Group'}
+                      </span>
                     </p>
                   </div>
-                )
-              : (
-                  <>
-                    <div className="mb-4">
-                      <label htmlFor="whatsapp-group-select" className="mb-2 block text-sm font-medium text-zinc-300">
-                        Select WhatsApp Group
-                      </label>
-                      <select
-                        id="whatsapp-group-select"
-                        value={selectedGroup}
-                        onChange={e => setSelectedGroup(e.target.value)}
-                        className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2 text-white focus:border-green-500 focus:ring-2 focus:ring-green-500/50 focus:outline-none"
-                      >
-                        {groups.map(group => (
-                          <option key={group.id} value={group.name}>
-                            {group.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
 
-                    <div className="flex gap-3">
-                      <Button
-                        variant="outline"
-                        onClick={onClose}
-                        className="flex-1"
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        onClick={handleSend}
-                        disabled={!selectedGroup}
-                        className="flex-1 bg-green-600 hover:bg-green-500"
-                      >
-                        <MessageCircle className="mr-2 h-4 w-4" />
-                        Send
-                      </Button>
+                  <div className="flex gap-3">
+                    <Button variant="outline" onClick={onClose} className="flex-1">
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handleSend}
+                      className="flex-1 bg-green-600 hover:bg-green-500"
+                    >
+                      <MessageCircle className="mr-2 h-4 w-4" />
+                      Send
+                    </Button>
+                  </div>
+                </div>
+              )
+            : (
+              // No group linked - show link button
+                <div>
+                  <div className="mb-4 rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-3">
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-yellow-400" />
+                      <div>
+                        <p className="text-sm font-medium text-yellow-400">
+                          No WhatsApp Group Linked
+                        </p>
+                        <p className="mt-1 text-xs text-yellow-400/80">
+                          Link a WhatsApp group to send notifications to your team.
+                        </p>
+                      </div>
                     </div>
-                  </>
-                )}
+                  </div>
+
+                  <div className="flex gap-3">
+                    <Button variant="outline" onClick={onClose} className="flex-1">
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handleLinkGroup}
+                      className="flex-1 bg-blue-600 hover:bg-blue-500"
+                    >
+                      <LinkIcon className="mr-2 h-4 w-4" />
+                      Link Group
+                    </Button>
+                  </div>
+                </div>
+              )}
       </div>
     </div>
   );

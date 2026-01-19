@@ -1,0 +1,400 @@
+'use client';
+
+import type { ColumnDefinition } from '@/app/[locale]/datatable/types';
+import { CheckCircle2, FileImage, Loader2, Upload, X } from 'lucide-react';
+import Image from 'next/image';
+import { useRef, useState } from 'react';
+
+type ExtractedData = {
+  columns: ColumnDefinition[];
+  rows: Record<string, any>[];
+  dataType?: string;
+  confidence?: number;
+  sheetName?: string;
+};
+
+type FlexibleImageUploadModalProps = {
+  onClose: () => void;
+  onConfirm: (data: ExtractedData) => void;
+};
+
+export function FlexibleImageUploadModal({ onClose, onConfirm }: FlexibleImageUploadModalProps) {
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [extractedData, setExtractedData] = useState<ExtractedData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sheetName, setSheetName] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setSelectedImage(file);
+      const url = URL.createObjectURL(file);
+      setPreviewUrl(url);
+      setError(null);
+      setExtractedData(null);
+    }
+  };
+
+  const handleProcessImage = async () => {
+    if (!selectedImage) {
+      return;
+    }
+
+    setIsProcessing(true);
+    setError(null);
+
+    try {
+      // Convert image to base64
+      const reader = new FileReader();
+      reader.readAsDataURL(selectedImage);
+
+      reader.onload = async () => {
+        const base64Image = reader.result as string;
+
+        try {
+          // Use absolute path to avoid locale prefix issues
+          const apiUrl = `${window.location.origin}/api/inventory/parse-image`;
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: base64Image }),
+          });
+
+          // Check if response is OK
+          if (!response.ok) {
+            const text = await response.text();
+            console.error('API Error Response:', text);
+            setError(`Server error (${response.status}): ${text.substring(0, 100)}`);
+            setIsProcessing(false);
+            return;
+          }
+
+          // Get response text first
+          const responseText = await response.text();
+
+          // Try to parse JSON
+          let data;
+          try {
+            data = JSON.parse(responseText);
+          } catch {
+            console.error('JSON Parse Error. Response was:', responseText);
+            setError('Server returned invalid response. Check console for details.');
+            setIsProcessing(false);
+            return;
+          }
+
+          // Handle the response
+          if (data.success && data.data) {
+            const extractedResult = {
+              columns: data.data.columns || [],
+              rows: data.data.rows || [],
+              dataType: data.data.dataType,
+              confidence: data.data.confidence,
+            };
+            setExtractedData(extractedResult);
+
+            // Generate default sheet name (avoid colons for Excel compatibility)
+            const now = new Date();
+            const day = String(now.getDate()).padStart(2, '0');
+            const month = now.toLocaleString('en-GB', { month: 'short' });
+            const hour = String(now.getHours()).padStart(2, '0');
+            const minute = String(now.getMinutes()).padStart(2, '0');
+            const timestamp = `${day} ${month} ${hour}h${minute}`;
+            const defaultName = `${extractedResult.dataType || 'Custom'} - ${timestamp}`;
+            setSheetName(defaultName);
+          } else {
+            setError(data.error || 'Failed to process image. Please ensure the image contains business-related data.');
+          }
+        } catch (fetchError) {
+          console.error('Fetch error:', fetchError);
+          setError('Network error. Please check your connection.');
+          setIsProcessing(false);
+        } finally {
+          setIsProcessing(false);
+        }
+      };
+
+      reader.onerror = () => {
+        setError('Failed to read image file');
+        setIsProcessing(false);
+      };
+    } catch (err) {
+      setError('Error processing image. Please try again.');
+      console.error('Image processing error:', err);
+      setIsProcessing(false);
+    }
+  };
+
+  const handleConfirm = () => {
+    if (extractedData && sheetName.trim()) {
+      onConfirm({ ...extractedData, sheetName: sheetName.trim() });
+      onClose();
+    }
+  };
+
+  const handleRemoveRow = (index: number) => {
+    if (extractedData) {
+      setExtractedData({
+        ...extractedData,
+        rows: extractedData.rows.filter((_, i) => i !== index),
+      });
+    }
+  };
+
+  const handleEditCell = (rowIndex: number, columnId: string, value: any) => {
+    if (extractedData) {
+      setExtractedData({
+        ...extractedData,
+        rows: extractedData.rows.map((row, i) =>
+          i === rowIndex ? { ...row, [columnId]: value } : row,
+        ),
+      });
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
+      <div className="relative max-h-[90vh] w-full max-w-6xl overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl">
+        {/* Header */}
+        <div className="mb-6 flex items-center justify-between">
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight text-white">Import Data from Image</h2>
+            <p className="mt-2 text-sm text-zinc-400">
+              AI automatically detects columns and extracts data from your photos.
+            </p>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              {['Spreadsheets', 'Handwritten Tables', 'Invoices', 'Receipts'].map(item => (
+                <span key={item} className="inline-flex items-center rounded-md bg-zinc-800 px-2 py-1 text-xs font-medium text-zinc-300 ring-1 ring-zinc-700/50 ring-inset">
+                  {item}
+                </span>
+              ))}
+            </div>
+
+            <div className="mt-4 flex items-center gap-2 rounded-md bg-blue-500/10 px-3 py-2 text-xs text-blue-400 ring-1 ring-blue-500/20 ring-inset">
+              <span className="text-base">📄</span>
+              <span className="font-medium">Creates a new custom sheet with extracted data</span>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Upload Area */}
+        {!previewUrl
+          ? (
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => fileInputRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    fileInputRef.current?.click();
+                  }
+                }}
+                className="cursor-pointer rounded-xl border-2 border-dashed border-zinc-700 bg-zinc-800/50 p-12 text-center transition-all hover:border-red-500/50 hover:bg-zinc-800"
+              >
+                <Upload className="mx-auto h-16 w-16 text-zinc-600" />
+                <p className="mt-4 text-lg font-medium text-zinc-300">Click to upload image</p>
+                <p className="mt-2 text-sm text-zinc-500">
+                  PNG, JPG up to 5MB
+                </p>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageSelect}
+                  className="hidden"
+                />
+              </div>
+            )
+          : (
+              <div className="space-y-6">
+                {/* Image Preview */}
+                <div className="relative rounded-xl border border-zinc-800 bg-zinc-950 p-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-sm text-zinc-400">
+                      <FileImage className="h-4 w-4" />
+                      <span>{selectedImage?.name}</span>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setPreviewUrl(null);
+                        setSelectedImage(null);
+                        setExtractedData(null);
+                      }}
+                      className="text-sm text-red-400 hover:text-red-300"
+                    >
+                      Change Image
+                    </button>
+                  </div>
+                  <div className="relative h-64 w-full">
+                    <Image
+                      src={previewUrl}
+                      alt="Preview"
+                      fill
+                      className="rounded-lg object-contain"
+                    />
+                  </div>
+                </div>
+
+                {/* Process Button */}
+                {!extractedData && !isProcessing && (
+                  <button
+                    onClick={handleProcessImage}
+                    disabled={isProcessing}
+                    className="w-full rounded-lg bg-linear-to-r from-red-600 to-red-700 px-6 py-3 font-medium text-white shadow-lg shadow-red-500/30 transition-all hover:from-red-500 hover:to-red-600 disabled:opacity-50"
+                  >
+                    Process Image with AI
+                  </button>
+                )}
+
+                {/* Processing State */}
+                {isProcessing && (
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-8 text-center">
+                    <Loader2 className="mx-auto h-12 w-12 animate-spin text-red-500" />
+                    <p className="mt-4 text-lg font-medium text-white">AI is analyzing your image...</p>
+                    <p className="mt-2 text-sm text-zinc-400">
+                      Detecting columns and extracting data with gpt-4o-mini
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-500">
+                      This usually takes 2-4 seconds
+                    </p>
+                  </div>
+                )}
+
+                {/* Error State */}
+                {error && (
+                  <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-center">
+                    <p className="text-sm text-red-400">{error}</p>
+                  </div>
+                )}
+
+                {/* Extracted Data */}
+                {extractedData && extractedData.rows.length > 0 && (
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-6">
+                    <div className="mb-4 flex items-center gap-2">
+                      <CheckCircle2 className="h-5 w-5 text-green-500" />
+                      <h3 className="text-lg font-semibold text-white">
+                        Found
+                        {' '}
+                        {extractedData.rows.length}
+                        {' '}
+                        rows with
+                        {' '}
+                        {extractedData.columns.length}
+                        {' '}
+                        columns
+                      </h3>
+                      {extractedData.dataType && (
+                        <span className="ml-auto rounded-full bg-blue-500/10 px-3 py-1 text-xs text-blue-400">
+                          {extractedData.dataType}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="max-h-96 overflow-auto">
+                      <table className="w-full">
+                        <thead className="sticky top-0 bg-zinc-900">
+                          <tr>
+                            {extractedData.columns.map(col => (
+                              <th
+                                key={col.id}
+                                className="border-b border-zinc-800 px-3 py-2 text-left text-sm font-medium text-zinc-300"
+                              >
+                                {col.name}
+                                <span className="ml-1 text-xs text-zinc-500">
+                                  (
+                                  {col.type}
+                                  )
+                                </span>
+                              </th>
+                            ))}
+                            <th className="border-b border-zinc-800 px-3 py-2 text-right text-sm font-medium text-zinc-300">
+                              Actions
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {extractedData.rows.map((row, rowIndex) => (
+                            // eslint-disable-next-line react/no-array-index-key
+                            <tr key={`row-${rowIndex}`} className="border-b border-zinc-800/50">
+                              {extractedData.columns.map(col => (
+                                // eslint-disable-next-line react/no-array-index-key
+                                <td key={`cell-${rowIndex}-${col.id}`} className="px-3 py-2">
+                                  <input
+                                    type={col.type === 'number' ? 'number' : 'text'}
+                                    value={row[col.id] || ''}
+                                    onChange={e =>
+                                      handleEditCell(
+                                        rowIndex,
+                                        col.id,
+                                        col.type === 'number' ? Number(e.target.value) : e.target.value,
+                                      )}
+                                    className="w-full rounded border border-zinc-700 bg-zinc-800 px-2 py-1 text-sm text-white"
+                                  />
+                                </td>
+                              ))}
+                              <td className="px-3 py-2 text-right">
+                                <button
+                                  onClick={() => handleRemoveRow(rowIndex)}
+                                  className="rounded p-1 text-red-400 hover:bg-red-500/10"
+                                >
+                                  <X className="h-4 w-4" />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Sheet Name Input */}
+                    <div className="mt-6">
+                      <label htmlFor="sheetNameInput" className="mb-2 block text-sm font-medium text-zinc-300">
+                        Sheet Name
+                      </label>
+                      <input
+                        id="sheetNameInput"
+                        type="text"
+                        value={sheetName}
+                        onChange={e => setSheetName(e.target.value)}
+                        placeholder="Enter sheet name..."
+                        className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-white placeholder-zinc-500 focus:border-red-500 focus:ring-1 focus:ring-red-500 focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="mt-4 flex gap-3">
+                      <button
+                        onClick={onClose}
+                        className="flex-1 rounded-lg border border-zinc-700 bg-zinc-800 px-6 py-3 font-medium text-zinc-300 transition-all hover:bg-zinc-700"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={handleConfirm}
+                        disabled={extractedData.rows.length === 0 || !sheetName.trim()}
+                        className="flex-1 rounded-lg bg-linear-to-r from-red-600 to-red-700 px-6 py-3 font-medium text-white shadow-lg shadow-red-500/30 transition-all hover:from-red-500 hover:to-red-600 disabled:opacity-50"
+                      >
+                        Create Sheet with
+                        {' '}
+                        {extractedData.rows.length}
+                        {' '}
+                        Rows
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+      </div>
+    </div>
+  );
+}

@@ -1,11 +1,11 @@
 'use server';
 
 import { auth } from '@clerk/nextjs/server';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gte, lte } from 'drizzle-orm';
 
 import { revalidatePath } from 'next/cache';
 import { db } from '@/libs/DB';
-import { bookings, staffRota, tableData } from '@/models/Schema';
+import { staffRota, tableData } from '@/models/Schema';
 
 export async function updateQuantity(productId: number, newQty: number) {
   const { userId } = await auth();
@@ -157,6 +157,36 @@ export async function getAllStaffRota() {
   }
 }
 
+export async function getStaffRotaByWeek(weekStartDate: string) {
+  try {
+    const { userId } = await auth();
+    if (!userId) {
+      return [];
+    }
+
+    // Calculate week end date (6 days after start)
+    const startDate = new Date(weekStartDate);
+    const endDate = new Date(startDate);
+    endDate.setDate(endDate.getDate() + 6);
+    const weekEndDate = endDate.toISOString().split('T')[0] as string;
+
+    const result = await db
+      .select()
+      .from(staffRota)
+      .where(
+        and(
+          eq(staffRota.userId, userId),
+          gte(staffRota.shiftDate, weekStartDate),
+          lte(staffRota.shiftDate, weekEndDate),
+        ),
+      );
+    return result;
+  } catch (error) {
+    console.error('Error fetching staff rota by week:', error);
+    return [];
+  }
+}
+
 export async function createStaffRotaRow(data: {
   employeeName: string;
   position: string;
@@ -243,119 +273,5 @@ export async function batchUpdateStaffRotaRows(updates: Array<{
   } catch (error) {
     console.error('Error batch updating staff rota rows:', error);
     return { success: false, error: 'Failed to update staff rota rows' };
-  }
-}
-
-// Bookings Actions
-export async function getBookingsByDate(date: string) {
-  try {
-    const { userId } = await auth();
-    if (!userId) {
-      return [];
-    }
-
-    const result = await db
-      .select()
-      .from(bookings)
-      .where(and(eq(bookings.bookingDate, date), eq(bookings.userId, userId)));
-    return result;
-  } catch (error) {
-    console.error('Error fetching bookings:', error);
-    return [];
-  }
-}
-
-export async function createBookingRow(data: {
-  customerName: string;
-  numberOfPeople: number;
-  allergies?: string | null;
-  bookingDate: string;
-  bookingTime: string;
-  phoneNumber?: string | null;
-  email?: string | null;
-  specialRequests?: string | null;
-  status: string;
-}) {
-  try {
-    const { userId } = await auth();
-    if (!userId) {
-      return { success: false, error: 'Unauthorized' };
-    }
-
-    const result = await db
-      .insert(bookings)
-      .values({
-        customerName: data.customerName,
-        numberOfPeople: data.numberOfPeople,
-        allergies: data.allergies || null,
-        bookingDate: data.bookingDate,
-        bookingTime: data.bookingTime,
-        phoneNumber: data.phoneNumber || null,
-        email: data.email || null,
-        specialRequests: data.specialRequests || null,
-        status: data.status,
-        userId,
-      })
-      .returning();
-
-    revalidatePath('/', 'layout');
-    return { success: true, data: result[0] };
-  } catch (error) {
-    console.error('Error creating booking row:', error);
-    return { success: false, error: 'Failed to create booking row' };
-  }
-}
-
-export async function deleteBookingRow(rowId: number) {
-  try {
-    const { userId } = await auth();
-    if (!userId) {
-      return { success: false, error: 'Unauthorized' };
-    }
-
-    await db
-      .delete(bookings)
-      .where(and(eq(bookings.id, rowId), eq(bookings.userId, userId)));
-
-    revalidatePath('/', 'layout');
-    return { success: true };
-  } catch (error) {
-    console.error('Error deleting booking row:', error);
-    return { success: false, error: 'Failed to delete booking row' };
-  }
-}
-
-export async function batchUpdateBookingRows(updates: Array<{
-  id: number;
-  customerName?: string;
-  numberOfPeople?: number;
-  allergies?: string | null;
-  bookingDate?: string;
-  bookingTime?: string;
-  phoneNumber?: string | null;
-  email?: string | null;
-  specialRequests?: string | null;
-  status?: string;
-}>) {
-  try {
-    const { userId } = await auth();
-    if (!userId) {
-      return { success: false, error: 'Unauthorized' };
-    }
-
-    const promises = updates.map((update) => {
-      const { id, ...data } = update;
-      return db
-        .update(bookings)
-        .set(data)
-        .where(and(eq(bookings.id, id), eq(bookings.userId, userId)));
-    });
-
-    await Promise.all(promises);
-    revalidatePath('/', 'layout');
-    return { success: true };
-  } catch (error) {
-    console.error('Error batch updating booking rows:', error);
-    return { success: false, error: 'Failed to update booking rows' };
   }
 }

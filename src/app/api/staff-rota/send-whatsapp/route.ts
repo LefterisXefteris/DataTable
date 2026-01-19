@@ -1,76 +1,69 @@
+/**
+ * API Route: Send Staff Rota to WhatsApp
+ *
+ * This endpoint sends a staff rota image to a WhatsApp number.
+ *
+ * Request body:
+ * - phoneNumber: Recipient phone number in E.164 format (required)
+ * - imageUrl: URL of the image to send (optional, generates one if not provided)
+ */
+
 import { NextResponse } from 'next/server';
-import { getWhatsAppClient, isWhatsAppClientReady } from '@/lib/whatsapp-singleton';
+import {
+  InvalidPhoneNumberError,
+  sendStaffRotaToWhatsApp,
+  VonageConfigError,
+} from '@/lib/whatsapp';
 
 export async function POST(request: Request) {
   try {
-    const { groupName, imageUrl } = await request.json();
+    // Parse request body
+    const { phoneNumber, imageUrl } = await request.json();
 
-    if (!groupName) {
+    // Validate phone number is provided
+    if (!phoneNumber) {
       return NextResponse.json(
-        { error: 'Group name is required' },
+        { error: 'Phone number is required in E.164 format (e.g., +1234567890)' },
         { status: 400 },
       );
     }
 
-    // Check if WhatsApp is ready
-    if (!isWhatsAppClientReady()) {
-      return NextResponse.json(
-        { error: 'WhatsApp is not connected. Please run: npm run whatsapp:init' },
-        { status: 503 },
-      );
-    }
+    // Determine image URL - use provided URL or generate one
+    const finalImageUrl = imageUrl
+      || `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/staff-rota/generate-image`;
 
-    const client = getWhatsAppClient();
-    if (!client) {
-      return NextResponse.json(
-        { error: 'WhatsApp client not initialized' },
-        { status: 503 },
-      );
-    }
+    // Send the staff rota via WhatsApp
+    // The sendStaffRotaToWhatsApp function handles validation and error handling
+    const result = await sendStaffRotaToWhatsApp(phoneNumber, finalImageUrl);
 
-    // Fetch the image
-    const imageResponse = await fetch(imageUrl || `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/staff-rota/generate-image`);
-
-    if (!imageResponse.ok) {
-      throw new Error('Failed to fetch image');
-    }
-
-    // eslint-disable-next-line node/prefer-global/buffer
-    const imageBuffer = Buffer.from(await imageResponse.arrayBuffer());
-
-    // Get all chats and find the group
-    const chats = await client.getChats();
-    const targetGroup = chats.find(
-      chat => chat.isGroup && chat.name.toLowerCase().includes(groupName.toLowerCase()),
-    );
-
-    if (!targetGroup) {
-      return NextResponse.json(
-        { error: `Group "${groupName}" not found. Available groups: ${chats.filter(c => c.isGroup).map(c => c.name).join(', ')}` },
-        { status: 404 },
-      );
-    }
-
-    // Send image with caption
-    const { MessageMedia } = await import('whatsapp-web.js');
-    const media = new MessageMedia(
-      'image/png',
-      imageBuffer.toString('base64'),
-      'staff-rota.png',
-    );
-
-    await targetGroup.sendMessage(media, {
-      caption: `📅 Staff Rota Schedule\n\nGenerated: ${new Date().toLocaleString()}\n\n✨ Stay updated with the latest shifts!`,
-    });
-
+    // Return success response
     return NextResponse.json({
       success: true,
-      message: 'Staff rota sent to WhatsApp group successfully',
-      groupId: targetGroup.id._serialized,
-      groupName: targetGroup.name,
+      message: 'Staff rota sent to WhatsApp successfully',
+      messageId: result.messageId,
+      status: result.status,
+      phoneNumber,
     });
   } catch (error) {
+    // Handle specific error types with appropriate status codes
+    if (error instanceof InvalidPhoneNumberError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 400 }, // Bad Request
+      );
+    }
+
+    if (error instanceof VonageConfigError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 500 }, // Internal Server Error
+      );
+    }
+
+    // Log unexpected errors for debugging
     console.error('Error sending to WhatsApp:', error);
+
+    // Return generic error for unknown errors
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Failed to send to WhatsApp' },
       { status: 500 },

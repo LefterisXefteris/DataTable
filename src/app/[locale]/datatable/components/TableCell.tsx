@@ -53,7 +53,7 @@ export const TableCell = ({
                 onStopEditing();
               }
             }}
-            className="w-full border-0 bg-transparent px-0 py-0 text-[13px] text-white focus:ring-0 focus:outline-none"
+            className="w-full max-w-full border-0 bg-transparent px-0 py-0 text-[13px] text-white focus:ring-0 focus:outline-none"
           />
         </td>
       );
@@ -73,7 +73,7 @@ export const TableCell = ({
                 onStopEditing();
               }
             }}
-            className="w-full border-0 bg-transparent px-0 py-0 text-[13px] text-white focus:ring-0 focus:outline-none"
+            className="w-full max-w-full border-0 bg-transparent px-0 py-0 text-[13px] text-white focus:ring-0 focus:outline-none"
           />
         </td>
       );
@@ -92,7 +92,7 @@ export const TableCell = ({
                 onStopEditing();
               }
             }}
-            className="w-full cursor-pointer border-0 bg-transparent px-0 py-0 text-[13px] text-white focus:ring-0 focus:outline-none"
+            className="w-full max-w-full cursor-pointer border-0 bg-transparent px-0 py-0 text-[13px] text-white focus:ring-0 focus:outline-none"
           >
             <option value="" className="bg-zinc-900">
               Select
@@ -120,7 +120,7 @@ export const TableCell = ({
               onStopEditing();
             }
           }}
-          className={`w-full border-0 bg-transparent px-0 py-0 text-[13px] focus:ring-0 focus:outline-none ${
+          className={`w-full max-w-full border-0 bg-transparent px-0 py-0 text-[13px] focus:ring-0 focus:outline-none ${
             column.locked
               ? 'font-semibold tracking-wide text-rose-400'
               : 'text-white'
@@ -150,14 +150,14 @@ export const TableCell = ({
       onDoubleClick={() => !isColumnReadOnly && onStartEditing(row.id, column.id)}
       title={isColumnReadOnly ? `${column.name} is read-only` : undefined}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 overflow-hidden">
         {isColumnReadOnly && (
           <svg className="h-3 w-3 flex-shrink-0 text-zinc-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
           </svg>
         )}
         <span
-          className={
+          className={`truncate ${
             isLockedColumn
               ? `font-semibold tracking-wide ${
                 isColumnReadOnly
@@ -167,12 +167,13 @@ export const TableCell = ({
               : isColumnReadOnly
                 ? 'text-zinc-500'
                 : 'transition-colors group-hover:text-white'
-          }
+          }`}
           style={
             isLockedColumn && !isColumnReadOnly
               ? { textShadow: '0 0 10px rgba(251, 113, 133, 0.3)' }
               : undefined
           }
+          title={String(value || '')}
         >
           {value !== null && value !== undefined && String(value) !== ''
             ? String(value)

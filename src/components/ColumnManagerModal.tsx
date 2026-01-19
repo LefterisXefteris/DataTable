@@ -1,0 +1,450 @@
+/**
+ * Column Manager Modal
+ *
+ * Allows users to:
+ * - Add new columns
+ * - Edit existing columns
+ * - Delete columns (if not locked)
+ * - Reorder columns
+ */
+
+'use client';
+
+import type { ColumnDefinition } from '@/models/DynamicSheetSchema';
+import { GripVertical, Lock, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { useState } from 'react';
+import { Button } from './ui/button';
+
+type ColumnManagerModalProps = {
+  columns: ColumnDefinition[];
+  onClose: () => void;
+  onSave: (columns: ColumnDefinition[]) => void;
+};
+
+export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }: ColumnManagerModalProps) {
+  const [columns, setColumns] = useState<ColumnDefinition[]>(initialColumns);
+  const [isAddingNew, setIsAddingNew] = useState(false);
+  const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
+
+  // New column form state
+  const [newColumnName, setNewColumnName] = useState('');
+  const [newColumnType, setNewColumnType] = useState<ColumnDefinition['type']>('text');
+  const [newColumnRequired, setNewColumnRequired] = useState(false);
+  const [newColumnOptions, setNewColumnOptions] = useState('');
+
+  // Edit column form state
+  const [editColumnName, setEditColumnName] = useState('');
+  const [editColumnType, setEditColumnType] = useState<ColumnDefinition['type']>('text');
+  const [editColumnRequired, setEditColumnRequired] = useState(false);
+  const [editColumnOptions, setEditColumnOptions] = useState('');
+
+  /**
+   * Adds a new column
+   */
+  const handleAddColumn = () => {
+    if (!newColumnName.trim()) {
+      return;
+    }
+
+    const newColumn: ColumnDefinition = {
+      id: generateColumnId(newColumnName),
+      name: newColumnName,
+      type: newColumnType,
+      required: newColumnRequired,
+      locked: false,
+      options: newColumnType === 'dropdown'
+        ? newColumnOptions.split(',').map(o => o.trim()).filter(Boolean)
+        : undefined,
+    };
+
+    setColumns([...columns, newColumn]);
+
+    // Reset form
+    setNewColumnName('');
+    setNewColumnType('text');
+    setNewColumnRequired(false);
+    setNewColumnOptions('');
+    setIsAddingNew(false);
+  };
+
+  /**
+   * Starts editing a column
+   */
+  const handleStartEdit = (column: ColumnDefinition) => {
+    setEditingColumnId(column.id);
+    setEditColumnName(column.name);
+    setEditColumnType(column.type);
+    setEditColumnRequired(column.required || false);
+    setEditColumnOptions(column.options?.join(', ') || '');
+    setIsAddingNew(false); // Close add form if open
+  };
+
+  /**
+   * Saves edited column
+   */
+  const handleSaveEdit = () => {
+    if (!editColumnName.trim() || !editingColumnId) {
+      return;
+    }
+
+    setColumns(columns.map((col) => {
+      if (col.id === editingColumnId) {
+        return {
+          ...col,
+          name: editColumnName,
+          type: editColumnType,
+          required: editColumnRequired,
+          options: editColumnType === 'dropdown'
+            ? editColumnOptions.split(',').map(o => o.trim()).filter(Boolean)
+            : undefined,
+        };
+      }
+      return col;
+    }));
+
+    // Reset edit state
+    setEditingColumnId(null);
+    setEditColumnName('');
+    setEditColumnType('text');
+    setEditColumnRequired(false);
+    setEditColumnOptions('');
+  };
+
+  /**
+   * Cancels editing
+   */
+  const handleCancelEdit = () => {
+    setEditingColumnId(null);
+    setEditColumnName('');
+    setEditColumnType('text');
+    setEditColumnRequired(false);
+    setEditColumnOptions('');
+  };
+
+  /**
+   * Deletes a column
+   */
+  const handleDeleteColumn = (columnId: string) => {
+    // eslint-disable-next-line no-alert
+    if (window.confirm('Delete this column? Data in this column will be lost.')) {
+      setColumns(columns.filter(col => col.id !== columnId));
+    }
+  };
+
+  /**
+   * Saves changes and closes
+   */
+  const handleSave = () => {
+    onSave(columns);
+    onClose();
+  };
+
+  /**
+   * Generates column ID from name
+   */
+  function generateColumnId(name: string): string {
+    return name
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, '')
+      .trim()
+      .split(/\s+/)
+      .map((word, index) => (index === 0 ? word : word.charAt(0).toUpperCase() + word.slice(1)))
+      .join('');
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+      <div className="relative flex h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 shadow-xl">
+        {/* Header */}
+        <div className="shrink-0 border-b border-zinc-800 bg-zinc-900/95 p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-semibold text-white">Manage Columns</h2>
+              <p className="mt-1 text-sm text-zinc-400">
+                Add, edit, or delete columns. Change column types (text, number, date, dropdown, etc.)
+              </p>
+            </div>
+            <button
+              onClick={onClose}
+              className="text-zinc-400 hover:text-white"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Columns List - Scrollable */}
+        <div className="flex-1 overflow-y-auto p-6">
+          <div className="space-y-2">
+            {columns.map(column => (
+              <div key={column.id}>
+                {editingColumnId === column.id
+                  ? (
+                    // Edit form for this column
+                      <div className="rounded-lg border border-blue-500/50 bg-blue-500/10 p-4">
+                        <h3 className="mb-3 font-medium text-white">Edit Column</h3>
+
+                        <div className="space-y-3">
+                          {/* Column name */}
+                          <div>
+                            <label htmlFor="colName" className="mb-1 block text-sm text-zinc-300">
+                              Column Name *
+                            </label>
+                            <input
+                              id="colName"
+                              type="text"
+                              value={editColumnName}
+                              onChange={e => setEditColumnName(e.target.value)}
+                              className="w-full rounded border border-zinc-700 bg-zinc-800 px-3 py-2 text-white focus:border-blue-500 focus:outline-none"
+                            />
+                          </div>
+
+                          {/* Column type */}
+                          <div>
+                            <label htmlFor="colType" className="mb-1 block text-sm text-zinc-300">
+                              Type *
+                            </label>
+                            <select
+                              id="colType"
+                              value={editColumnType}
+                              onChange={e => setEditColumnType(e.target.value as any)}
+                              className="w-full rounded border border-zinc-700 bg-zinc-800 px-3 py-2 text-white focus:border-blue-500 focus:outline-none"
+                            >
+                              <option value="text">Text</option>
+                              <option value="number">Number</option>
+                              <option value="date">Date</option>
+                              <option value="dropdown">Dropdown</option>
+                              <option value="checkbox">Checkbox</option>
+                              <option value="email">Email</option>
+                              <option value="phone">Phone</option>
+                              <option value="url">URL</option>
+                            </select>
+                          </div>
+
+                          {/* Dropdown options */}
+                          {editColumnType === 'dropdown' && (
+                            <div>
+                              <label htmlFor="colOptions" className="mb-1 block text-sm text-zinc-300">
+                                Options (comma-separated)
+                              </label>
+                              <input
+                                id="colOptions"
+                                type="text"
+                                value={editColumnOptions}
+                                onChange={e => setEditColumnOptions(e.target.value)}
+                                placeholder="Option 1, Option 2, Option 3"
+                                className="w-full rounded border border-zinc-700 bg-zinc-800 px-3 py-2 text-white focus:border-blue-500 focus:outline-none"
+                              />
+                            </div>
+                          )}
+
+                          {/* Required checkbox */}
+                          <label className="flex items-center gap-2 text-sm text-zinc-300">
+                            <input
+                              type="checkbox"
+                              checked={editColumnRequired}
+                              onChange={e => setEditColumnRequired(e.target.checked)}
+                              className="rounded border-zinc-700"
+                            />
+                            Required field
+                          </label>
+
+                          {/* Actions */}
+                          <div className="flex gap-2">
+                            <Button
+                              onClick={handleSaveEdit}
+                              disabled={!editColumnName.trim()}
+                              className="flex-1 bg-blue-600 hover:bg-blue-500"
+                            >
+                              Save Changes
+                            </Button>
+                            <Button
+                              onClick={handleCancelEdit}
+                              variant="outline"
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  : (
+                    // Normal column display
+                      <div className="flex items-center gap-3 rounded-lg border border-zinc-700 bg-zinc-800/50 p-4">
+                        {/* Drag handle */}
+                        <GripVertical className="h-5 w-5 cursor-move text-zinc-500" />
+
+                        {/* Column info */}
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-white">{column.name}</span>
+                            {column.locked && (
+                              <Lock className="h-4 w-4 text-yellow-500" />
+                            )}
+                            {column.required && (
+                              <span className="rounded bg-red-500/20 px-2 py-0.5 text-xs text-red-400">
+                                Required
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-1 flex items-center gap-2 text-sm text-zinc-400">
+                            <span className="capitalize">{column.type}</span>
+                            {column.type === 'dropdown' && column.options && (
+                              <span className="text-zinc-500">
+                                •
+                                {' '}
+                                {column.options.length}
+                                {' '}
+                                options
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Actions */}
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => handleStartEdit(column)}
+                            className="rounded p-2 text-zinc-400 hover:bg-zinc-700 hover:text-white"
+                            title="Edit column"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+
+                          {!column.locked && (
+                            <button
+                              onClick={() => handleDeleteColumn(column.id)}
+                              className="rounded p-2 text-zinc-400 hover:bg-red-500/20 hover:text-red-400"
+                              title="Delete column"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+              </div>
+            ))}
+          </div>
+
+          {/* Add new column button */}
+          {!isAddingNew && (
+            <button
+              onClick={() => setIsAddingNew(true)}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-zinc-700 bg-zinc-800/30 p-4 text-zinc-400 transition-colors hover:border-blue-500 hover:bg-zinc-800 hover:text-blue-400"
+            >
+              <Plus className="h-5 w-5" />
+              <span>Add Column</span>
+            </button>
+          )}
+
+          {/* Add new column form */}
+          {isAddingNew && (
+            <div className="mt-4 rounded-lg border border-blue-500/50 bg-blue-500/10 p-4">
+              <h3 className="mb-3 font-medium text-white">New Column</h3>
+
+              <div className="space-y-3">
+                {/* Column name */}
+                <div>
+                  <label htmlFor="addColumnName" className="mb-1 block text-sm text-zinc-300">
+                    Column Name *
+                  </label>
+                  <input
+                    id="addColumnName"
+                    type="text"
+                    value={newColumnName}
+                    onChange={e => setNewColumnName(e.target.value)}
+                    placeholder="e.g., Product SKU"
+                    className="w-full rounded border border-zinc-700 bg-zinc-800 px-3 py-2 text-white focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+
+                {/* Column type */}
+                <div>
+                  <label htmlFor="addColumnType" className="mb-1 block text-sm text-zinc-300">
+                    Type *
+                  </label>
+                  <select
+                    id="addColumnType"
+                    value={newColumnType}
+                    onChange={e => setNewColumnType(e.target.value as any)}
+                    className="w-full rounded border border-zinc-700 bg-zinc-800 px-3 py-2 text-white focus:border-blue-500 focus:outline-none"
+                  >
+                    <option value="text">Text</option>
+                    <option value="number">Number</option>
+                    <option value="date">Date</option>
+                    <option value="dropdown">Dropdown</option>
+                    <option value="checkbox">Checkbox</option>
+                    <option value="email">Email</option>
+                    <option value="phone">Phone</option>
+                    <option value="url">URL</option>
+                  </select>
+                </div>
+
+                {/* Dropdown options */}
+                {newColumnType === 'dropdown' && (
+                  <div>
+                    <label htmlFor="addColumnOptions" className="mb-1 block text-sm text-zinc-300">
+                      Options (comma-separated)
+                    </label>
+                    <input
+                      id="addColumnOptions"
+                      type="text"
+                      value={newColumnOptions}
+                      onChange={e => setNewColumnOptions(e.target.value)}
+                      placeholder="Option 1, Option 2, Option 3"
+                      className="w-full rounded border border-zinc-700 bg-zinc-800 px-3 py-2 text-white focus:border-blue-500 focus:outline-none"
+                    />
+                  </div>
+                )}
+
+                {/* Required checkbox */}
+                <div className="flex items-center gap-2">
+                  <input
+                    id="addColumnRequired"
+                    type="checkbox"
+                    checked={newColumnRequired}
+                    onChange={e => setNewColumnRequired(e.target.checked)}
+                    className="rounded border-zinc-700"
+                  />
+                  <label htmlFor="addColumnRequired" className="text-sm text-zinc-300">
+                    Required field
+                  </label>
+                </div>
+
+                {/* Actions */}
+                <div className="flex gap-2">
+                  <Button
+                    onClick={handleAddColumn}
+                    disabled={!newColumnName.trim()}
+                    className="flex-1 bg-blue-600 hover:bg-blue-500"
+                  >
+                    Add Column
+                  </Button>
+                  <Button
+                    onClick={() => setIsAddingNew(false)}
+                    variant="outline"
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer - Fixed at bottom */}
+        <div className="shrink-0 border-t border-zinc-800 bg-zinc-900/95 p-6">
+          <div className="flex justify-end gap-3">
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} className="bg-green-600 hover:bg-green-500">
+              Save Changes
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

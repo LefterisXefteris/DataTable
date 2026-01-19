@@ -1,12 +1,16 @@
 import type { Metadata } from 'next';
 import { auth } from '@clerk/nextjs/server';
 
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gte, lte } from 'drizzle-orm';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
+import { cache } from 'react';
 import { db } from '@/libs/DB';
-import { bookings, staffRota, tableData } from '@/models/Schema';
+import { staffRota } from '@/models/Schema';
 import { SpreadSheet } from '../../DataTableUI';
+
+// Enable caching for this route - revalidate every 5 minutes
+// export const revalidate = CACHE_TIMES.MEDIUM;
 
 export async function generateMetadata(props: {
   params: Promise<{ locale: string }>;
@@ -22,6 +26,20 @@ export async function generateMetadata(props: {
   };
 }
 
+// Cached database query for staff rota
+const getStaffRotaData = cache(async (userId: string, weekStart: string, weekEnd: string) => {
+  return await db
+    .select()
+    .from(staffRota)
+    .where(
+      and(
+        eq(staffRota.userId, userId),
+        gte(staffRota.shiftDate, weekStart),
+        lte(staffRota.shiftDate, weekEnd),
+      ),
+    );
+});
+
 export default async function Dashboard() {
   // Get the current user from Clerk
   const { userId } = await auth();
@@ -31,23 +49,28 @@ export default async function Dashboard() {
     redirect('/sign-in');
   }
 
-  // Filter all data by the current user's ID
-  const inventoryData = await db.select().from(tableData).where(eq(tableData.userId, userId));
-  const staffRotaData = await db.select().from(staffRota).where(eq(staffRota.userId, userId));
+  // Get current week start date (Monday) for staff rota
+  const getWeekStartDate = (date = new Date()) => {
+    const d = new Date(date);
+    const day = d.getDay();
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Adjust when day is Sunday
+    d.setDate(diff);
+    return d.toISOString().split('T')[0] as string;
+  };
 
-  // Get today's date in YYYY-MM-DD format
-  const today = new Date().toISOString().split('T')[0] as string;
-  const bookingsData = await db
-    .select()
-    .from(bookings)
-    .where(and(eq(bookings.bookingDate, today), eq(bookings.userId, userId)));
+  const weekStart = getWeekStartDate();
+  const weekStartDate = new Date(weekStart);
+  const weekEndDate = new Date(weekStartDate);
+  weekEndDate.setDate(weekEndDate.getDate() + 6);
+  const weekEnd = weekEndDate.toISOString().split('T')[0] as string;
+
+  // Only load Staff Rota - users can create custom sheets for everything else
+  // This query is cached using React's cache() function
+  const staffRotaData = await getStaffRotaData(userId, weekStart, weekEnd);
 
   return (
     <SpreadSheet
-      inventoryData={inventoryData}
       staffRotaData={staffRotaData}
-      bookingsData={bookingsData}
-      initialBookingDate={today}
     />
   );
 }

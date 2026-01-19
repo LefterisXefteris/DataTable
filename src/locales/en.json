@@ -59,6 +59,25 @@
     "meta_title": "Sign up",
     "meta_description": "Effortlessly create an account through our intuitive sign-up process."
   },
+  "Pricing": {
+    "title": "Choose Your Plan",
+    "description": "Scale your restaurant business with the perfect plan for your needs",
+    "monthly": "Monthly",
+    "yearly": "Yearly",
+    "save_text": "Save 30%",
+    "current_plan": "Current Plan",
+    "subscribe": "Subscribe",
+    "get_started": "Get Started",
+    "most_popular": "Most Popular",
+    "billed_yearly": "Billed {price} yearly",
+    "faq_title": "Frequently Asked Questions",
+    "faq_1_q": "Can I change plans anytime?",
+    "faq_1_a": "Yes! You can upgrade or downgrade your plan at any time. Changes take effect immediately.",
+    "faq_2_q": "What is included in the Pro plan?",
+    "faq_2_a": "The Pro plan includes AI-powered insights, WhatsApp integration for notifications, advanced analytics, and unlimited inventory items.",
+    "faq_3_q": "Is there a free trial?",
+    "faq_3_a": "The Free plan is available forever with no credit card required. Try the basic features before upgrading!"
+  },
   "Dashboard": {
     "meta_title": "Dashboard",
     "hello_message": "Hello {email}!",

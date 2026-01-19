@@ -71,5 +71,24 @@
     "dashboard_link": "Tableau de bord",
     "user_profile_link": "Gérer votre compte",
     "sign_out": "Se déconnecter"
+  },
+  "Pricing": {
+    "title": "Choisissez votre forfait",
+    "description": "Faites évoluer votre activité de restauration avec le forfait parfait pour vos besoins",
+    "monthly": "Mensuel",
+    "yearly": "Annuel",
+    "save_text": "Économisez 30%",
+    "current_plan": "Forfait actuel",
+    "subscribe": "S'abonner",
+    "get_started": "Commencer",
+    "most_popular": "Plus populaire",
+    "billed_yearly": "Facturé {price} par an",
+    "faq_title": "Questions fréquentes",
+    "faq_1_q": "Puis-je changer de forfait à tout moment ?",
+    "faq_1_a": "Oui ! Vous pouvez changer de forfait à tout moment. Les changements prennent effet immédiatement.",
+    "faq_2_q": "Que comprend le forfait Pro ?",
+    "faq_2_a": "Le forfait Pro inclut des informations alimentées par l'IA, l'intégration WhatsApp pour les notifications, des analyses avancées et un inventaire illimité.",
+    "faq_3_q": "Y a-t-il un essai gratuit ?",
+    "faq_3_a": "Le forfait gratuit est disponible pour toujours sans carte de crédit requise. Essayez les fonctionnalités de base avant de passer à la version supérieure !"
   }
 }
