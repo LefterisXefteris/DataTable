@@ -6,7 +6,7 @@
  *
  * Important: All tables MUST have userId for multi-tenant isolation!
  */
-import { bigint, date, doublePrecision, foreignKey, jsonb, pgTable, serial, text, timestamp, varchar } from 'drizzle-orm/pg-core';
+import { bigint, date, doublePrecision, foreignKey, index, jsonb, pgTable, serial, text, timestamp, varchar } from 'drizzle-orm/pg-core';
 
 /**
  * Categories Table
@@ -41,6 +41,12 @@ export const tableData = pgTable('TableData', {
     foreignColumns: [categories.categoryName],
     name: 'TableData_categoryName_fkey',
   }),
+  // Index for multi-tenant isolation (fast filtering by user)
+  index('TableData_userId_idx').on(table.userId),
+  // Index for filtering by status (common in inventory views)
+  index('TableData_status_idx').on(table.status),
+  // Index for foreign key lookups
+  index('TableData_categoryName_idx').on(table.categoryName),
 ]);
 
 /**
@@ -63,7 +69,10 @@ export const subscriptions = pgTable('Subscriptions', {
   status: varchar({ length: 50 }).notNull().default('inactive'), // Subscription status
   createdAt: timestamp('createdAt').defaultNow().notNull(),
   updatedAt: timestamp('updatedAt').defaultNow().notNull(),
-});
+}, table => [
+  // Index for status checks (e.g., finding all active subscriptions)
+  index('Subscriptions_status_idx').on(table.status),
+]);
 
 /**
  * Drizzle Migrations Table (Internal)
@@ -128,7 +137,12 @@ export const customSheets = pgTable('CustomSheets', {
 
   createdAt: timestamp('createdAt').defaultNow().notNull(),
   updatedAt: timestamp('updatedAt').defaultNow().notNull(), // Update this on every modification
-});
+}, table => [
+  // Index for fast sheet retrieval by user
+  index('CustomSheets_userId_idx').on(table.userId),
+  // Index for sorting sheets by recently updated
+  index('CustomSheets_updatedAt_idx').on(table.updatedAt),
+]);
 
 /**
  * ChatMessages Table
@@ -143,4 +157,11 @@ export const chatMessages = pgTable('ChatMessages', {
   role: varchar({ length: 50 }).notNull(), // 'user' | 'assistant'
   content: text().notNull(),
   createdAt: timestamp('createdAt').defaultNow().notNull(),
-});
+}, table => [
+  // Index for retrieving chat history for a specific sheet
+  index('ChatMessages_sheetId_idx').on(table.sheetId),
+  // Index for cleaning up user data
+  index('ChatMessages_userId_idx').on(table.userId),
+  // Index for ordering messages by time
+  index('ChatMessages_createdAt_idx').on(table.createdAt),
+]);

@@ -22,7 +22,7 @@ type ColumnManagerModalProps = {
 };
 
 export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }: ColumnManagerModalProps) {
-  const [columns, setColumns] = useState<ColumnDefinition[]>(initialColumns);
+  const [columns, setColumns] = useState<ColumnDefinition[]>(Array.isArray(initialColumns) ? initialColumns : []);
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
   const [deletingColumnId, setDeletingColumnId] = useState<string | null>(null);
@@ -191,7 +191,7 @@ export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }:
         {/* Columns List - Scrollable */}
         <div className="flex-1 overflow-y-auto p-6">
           <div className="space-y-2">
-            {columns.map(column => (
+            {(Array.isArray(columns) ? columns : []).map(column => (
               <div key={column.id}>
                 {editingColumnId === column.id
                   ? (

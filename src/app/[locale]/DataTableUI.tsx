@@ -11,7 +11,7 @@ import { FlexibleImageUploadModal } from '@/components/FlexibleImageUploadModal'
 import { SendEmailModal } from '@/components/SendEmailModal';
 import { TemplatesModal } from '@/components/TemplatesModal';
 import { useModal } from '@/hooks/useModal';
-import { DEFAULT_COLUMNS, migrateRowData } from '@/lib/sheets/columnManager';
+import { createEmptyRow, DEFAULT_COLUMNS, migrateRowData } from '@/lib/sheets/columnManager';
 import { TableBody, TableColumnHeaders, TableHeader } from './datatable/components';
 import { PaginationControls } from './datatable/components/PaginationControls';
 import { useTableActions, useTableState } from './datatable/hooks';
@@ -132,6 +132,32 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
     onSave: handleSaveSuccess,
   });
 
+  // Compute full data with current edits for AI Chat
+  const fullSheetData = useMemo(() => {
+    if (!activeSheet) {
+      return [];
+    }
+
+    // Start with all server data
+    const baseData = activeSheet.data || [];
+
+    // Create a map of current page rows for faster lookup
+    const currentPageRowsMap = new Map((state.rows || []).map(r => [r.id, r]));
+
+    // Merge: Update base rows with current page edits
+    const mergedData = baseData.map((row) => {
+      if (currentPageRowsMap.has(row.id)) {
+        return currentPageRowsMap.get(row.id)!;
+      }
+      return row;
+    });
+
+    // Add new rows that are ONLY in state.rows (e.g. newly added but not saved/merged to base yet)
+    const newRows = state.rows.filter(r => !baseData.some(br => br.id === r.id));
+
+    return [...mergedData, ...newRows];
+  }, [activeSheet, state.rows]);
+
   // Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -173,14 +199,28 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
 
     try {
       // Save to database
+      const initialColumns = DEFAULT_COLUMNS.custom || [];
+      const initialRows = Array.from({ length: 4 }).map((_, i) => ({
+        id: Date.now() + i, // Temporary ID, DB might ignore or replace
+        ...createEmptyRow(initialColumns),
+        isNew: true, // Mark as new so they might be editable immediately? Actually for custom sheet they are JUST data.
+      }));
+
+      // For custom sheets API, we just send "rows" array. ID handling depends on server.
+      // Server likely generates IDs if not provided, or accepts them.
+      // createEmptyRow returns data without ID.
+      // We should probably strip IDs for the API body if the API creates them?
+      // But let's send them if API supports it, or let API handle it.
+      // The previous code sent `rows: []`.
+
       const response = await fetch('/api/custom-sheets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sheetName: sheetName.trim(),
           sheetType: 'custom',
-          columns: DEFAULT_COLUMNS, // Start with default columns (can be customized later)
-          rows: [], // Empty sheet
+          columns: initialColumns,
+          rows: initialRows,
           metadata: {
             source: 'manual',
             createdAt: new Date().toISOString(),
@@ -202,7 +242,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
       const newSheet = {
         id: sheetId, // Database-generated ID (ensured to be number)
         name: savedSheet.sheetName,
-        data: [], // Empty rows
+        data: savedSheet.rows || [], // Rows from server
         columns: savedSheet.columns,
         sheetType: 'custom' as const,
         isCore: false,
@@ -326,14 +366,118 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
     setShowImageUploadModal(true);
   };
 
-  const handleImageUploadConfirm = async (extractedData: {
-    columns: ColumnDefinition[];
-    rows: Record<string, any>[];
-    dataType?: string;
-    confidence?: number;
-    sheetName?: string;
-  }) => {
+  const handleImageUploadConfirm = async (
+    extractedData: {
+      columns: ColumnDefinition[];
+      rows: Record<string, any>[];
+      dataType?: string;
+      confidence?: number;
+      sheetName?: string;
+    },
+    mode: 'create' | 'merge' = 'create',
+  ) => {
     try {
+      if (mode === 'merge' && activeSheet) {
+        // MERGE LOGIC
+        const existingColumns = activeSheet.columns;
+        const newRows = extractedData.rows;
+
+        // 1. Map new columns to existing columns by Name
+        const columnMap = new Map<string, string>(); // newColId -> existingColId
+
+        extractedData.columns.forEach((newCol) => {
+          const match = existingColumns.find(
+            ec => ec.name.toLowerCase() === newCol.name.toLowerCase()
+              || (ec.id === 'item' && newCol.name.toLowerCase().includes('item'))
+              || (ec.id === 'quantity' && newCol.name.toLowerCase().includes('qty')),
+          );
+          if (match) {
+            columnMap.set(newCol.id, match.id);
+          }
+        });
+
+        const rowsToUpdate: Record<string, any>[] = [...state.rows];
+        // let addedCount = 0;
+        // let updatedCount = 0;
+
+        // Identifier column (usually first text column)
+        const idCol = existingColumns.find(c => c.type === 'text' || c.id === 'item' || c.name.toLowerCase().includes('name'))?.id || existingColumns[0]?.id;
+
+        if (!idCol) {
+          console.error('Cannot merge: No identifier column found in current sheet.');
+          return;
+        }
+
+        // Process new rows
+        newRows.forEach((newRow) => {
+          // Construct row object with existing column IDs
+          const mappedRow: Record<string, any> = {};
+          let rowKey = '';
+
+          Object.keys(newRow).forEach((key) => {
+            const targetColId = columnMap.get(key);
+            if (targetColId) {
+              mappedRow[targetColId] = newRow[key];
+              if (targetColId === idCol) {
+                rowKey = String(newRow[key]).toLowerCase().trim();
+              }
+            }
+          });
+
+          if (!rowKey) {
+            return;
+          } // Skip if no key
+
+          // Check if exists
+          const existingRowIndex = rowsToUpdate.findIndex(
+            r => String(r[idCol]).toLowerCase().trim() === rowKey && !r.isDeleted,
+          );
+
+          if (existingRowIndex >= 0) {
+            // MERGE/AGGREGATE
+            // updatedCount++;
+            const existingRow = rowsToUpdate[existingRowIndex]!;
+            const updatedRow: Record<string, any> = { ...existingRow, isNew: false, isEditing: true }; // Mark as modified
+
+            // Sum numeric columns, replace others
+            existingColumns.forEach((col) => {
+              if (col.id === idCol) {
+                return;
+              }
+
+              if (col.type === 'number' && mappedRow[col.id] !== undefined) {
+                const currentVal = Number(existingRow[col.id]) || 0;
+                const newVal = Number(mappedRow[col.id]) || 0;
+                updatedRow[col.id] = currentVal + newVal;
+              } else if (mappedRow[col.id] !== undefined) {
+                // For non-numeric, overwrite or append? Overwrite is simpler for now.
+                if (mappedRow[col.id]) {
+                  updatedRow[col.id] = mappedRow[col.id];
+                }
+              }
+            });
+            rowsToUpdate[existingRowIndex] = updatedRow as any;
+          } else {
+            // APPEND
+            // addedCount++;
+            const newId = Date.now() + Math.random();
+            rowsToUpdate.push({
+              id: newId,
+              ...mappedRow,
+              isNew: true,
+            } as any);
+          }
+        });
+
+        // Apply updates locally
+        state.setRows(rowsToUpdate as any);
+        state.setHasChanges(true);
+
+        // console.log(`Merged ${updatedCount} rows...`);
+        return;
+      }
+
+      // EXISTING CREATE LOGIC
       // Use custom sheet name if provided, otherwise generate one
       const sheetName = extractedData.sheetName || (() => {
         const now = new Date();
@@ -486,8 +630,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
     // Mark as changed (still useful for row syncing/UI state)
     state.setHasChanges(true);
 
-    // eslint-disable-next-line no-alert
-    alert('Columns updated successfully!');
+    // Columns updated
   };
 
   // Pagination handlers
@@ -536,13 +679,14 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
         <FlexibleImageUploadModal
           onClose={() => setShowImageUploadModal(false)}
           onConfirm={handleImageUploadConfirm}
+          activeSheetName={activeSheet?.sheetType === 'custom' ? activeSheet.name : undefined}
         />
       )}
 
       {showEmailModal && activeSheet && (
         <SendEmailModal
           isOpen={showEmailModal}
-          onClose={() => setShowEmailModal(false)}
+          onCloseAction={() => setShowEmailModal(false)}
           sheetName={activeSheet.name}
           sheetData={state.rows} // Send configured rows
           columns={activeSheet.columns}
@@ -572,7 +716,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
         onCloseAction={() => setShowChatSidebar(false)}
         activeSheetName={activeSheet.name}
         activeSheetType={activeSheet.sheetType}
-        activeSheetData={state.rows}
+        activeSheetData={fullSheetData}
         activeSheetColumns={activeSheet.columns}
         activeSheetId={activeSheet.id}
         onAction={(actionOrActions: any) => {
@@ -824,8 +968,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                 setSheets(prevSheets => [...prevSheets, newSheet]);
                 setActiveSheetId(sheetId);
 
-                // eslint-disable-next-line no-alert
-                alert('Project Tracker sheet created successfully!');
+                // console.log('Project Tracker sheet created successfully!');
               } catch (error) {
                 console.error('Failed to create template sheet:', error);
                 // eslint-disable-next-line no-alert

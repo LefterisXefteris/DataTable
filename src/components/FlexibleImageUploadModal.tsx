@@ -15,10 +15,11 @@ type ExtractedData = {
 
 type FlexibleImageUploadModalProps = {
   onClose: () => void;
-  onConfirm: (data: ExtractedData) => void;
+  onConfirm: (data: ExtractedData, mode: 'create' | 'merge') => void;
+  activeSheetName?: string;
 };
 
-export function FlexibleImageUploadModal({ onClose, onConfirm }: FlexibleImageUploadModalProps) {
+export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }: FlexibleImageUploadModalProps) {
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -128,9 +129,13 @@ export function FlexibleImageUploadModal({ onClose, onConfirm }: FlexibleImageUp
     }
   };
 
-  const handleConfirm = () => {
-    if (extractedData && sheetName.trim()) {
-      onConfirm({ ...extractedData, sheetName: sheetName.trim() });
+  const handleConfirm = (mode: 'create' | 'merge') => {
+    if (extractedData) {
+      if (mode === 'create' && !sheetName.trim()) {
+        return;
+      }
+
+      onConfirm({ ...extractedData, sheetName: mode === 'create' ? sheetName.trim() : undefined }, mode);
       onClose();
     }
   };
@@ -379,16 +384,24 @@ export function FlexibleImageUploadModal({ onClose, onConfirm }: FlexibleImageUp
                         Cancel
                       </button>
                       <button
-                        onClick={handleConfirm}
+                        onClick={() => handleConfirm('create')}
                         disabled={extractedData.rows.length === 0 || !sheetName.trim()}
                         className="flex-1 rounded-lg bg-linear-to-r from-red-600 to-red-700 px-6 py-3 font-medium text-white shadow-lg shadow-red-500/30 transition-all hover:from-red-500 hover:to-red-600 disabled:opacity-50"
                       >
-                        Create Sheet with
-                        {' '}
-                        {extractedData.rows.length}
-                        {' '}
-                        Rows
+                        Create New Sheet
                       </button>
+
+                      {activeSheetName && (
+                        <button
+                          onClick={() => handleConfirm('merge')}
+                          disabled={extractedData.rows.length === 0}
+                          className="flex-1 rounded-lg bg-linear-to-r from-blue-600 to-blue-700 px-6 py-3 font-medium text-white shadow-lg shadow-blue-500/30 transition-all hover:from-blue-500 hover:to-blue-600 disabled:opacity-50"
+                        >
+                          Merge into
+                          {' '}
+                          {activeSheetName}
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}

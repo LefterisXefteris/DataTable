@@ -68,16 +68,18 @@ export const useTableActions = ({
     } as EditableRow;
 
     // Initialize columns with default values based on type
-    columns.forEach((col) => {
-      // Initialize all fields as empty strings (even numbers) to be "neutral"
-      // The Type definition (EditableRow) supports strings for input fields
-      newRow[col.id] = '';
+    if (Array.isArray(columns)) {
+      columns.forEach((col) => {
+        // Initialize all fields as empty strings (even numbers) to be "neutral"
+        // The Type definition (EditableRow) supports strings for input fields
+        newRow[col.id] = '';
 
-      // Explicitly set dates to null if needed, but '' usually works for inputs too
-      if (col.type === 'date') {
-        newRow[col.id] = null;
-      }
-    });
+        // Explicitly set dates to null if needed, but '' usually works for inputs too
+        if (col.type === 'date') {
+          newRow[col.id] = null;
+        }
+      });
+    }
 
     setRows(prev => [...prev, newRow]);
     markAsChanged();

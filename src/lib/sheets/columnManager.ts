@@ -103,9 +103,11 @@ export const DEFAULT_COLUMNS: Record<string, ColumnDefinition[]> = {
   ],
 
   custom: [
-    // Start with just 2 columns for custom sheets
-    createColumn('Name', 'text', { required: true, locked: true }),
-    createColumn('Value', 'text'),
+    // Start with 4 default columns for custom sheets
+    createColumn('Column A', 'text'),
+    createColumn('Column B', 'text'),
+    createColumn('Column C', 'text'),
+    createColumn('Column D', 'text'),
   ],
 
   projectTracker: [
