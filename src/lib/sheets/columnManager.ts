@@ -107,6 +107,20 @@ export const DEFAULT_COLUMNS: Record<string, ColumnDefinition[]> = {
     createColumn('Name', 'text', { required: true, locked: true }),
     createColumn('Value', 'text'),
   ],
+
+  projectTracker: [
+    createColumn('Task Name', 'text', { required: true, locked: true }),
+    createColumn('Assignee', 'text'),
+    createColumn('Status', 'dropdown', {
+      options: ['To Do', 'In Progress', 'Blocked', 'Done'],
+      defaultValue: 'To Do',
+    }),
+    createColumn('priority', 'dropdown', {
+      options: ['Low', 'Medium', 'High'],
+      defaultValue: 'Medium',
+    }),
+    createColumn('Due Date', 'date'),
+  ],
 };
 
 /**

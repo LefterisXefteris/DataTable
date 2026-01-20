@@ -1,7 +1,9 @@
 import type { ColumnDefinition } from '../types';
+import { Plus } from 'lucide-react';
 
 type TableColumnHeadersProps = {
   columns: ColumnDefinition[];
+  onAddColumn?: () => void;
 };
 
 // Define column widths based on type
@@ -23,7 +25,7 @@ const getColumnWidth = (column: ColumnDefinition): string => {
   }
 };
 
-export const TableColumnHeaders = ({ columns }: TableColumnHeadersProps) => {
+export const TableColumnHeaders = ({ columns, onAddColumn }: TableColumnHeadersProps) => {
   return (
     <>
       <colgroup>
@@ -48,7 +50,18 @@ export const TableColumnHeaders = ({ columns }: TableColumnHeadersProps) => {
             </th>
           ))}
           <th className="bg-zinc-900 px-6 py-3 text-left">
-            <span className="text-[11px] font-medium tracking-wide text-zinc-400">Actions</span>
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-medium tracking-wide text-zinc-400">Actions</span>
+              {onAddColumn && (
+                <button
+                  onClick={onAddColumn}
+                  className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300"
+                  title="Add Column"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           </th>
         </tr>
       </thead>

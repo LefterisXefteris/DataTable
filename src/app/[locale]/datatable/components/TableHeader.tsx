@@ -1,4 +1,4 @@
-import { AlertCircle, Camera, CheckCircle2, Cloud, Download, Loader2, Mail, Settings, Sparkles } from 'lucide-react';
+import { AlertCircle, Camera, CheckCircle2, Cloud, Download, LayoutTemplate, Loader2, Mail, Settings, Sparkles } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
@@ -13,6 +13,7 @@ type TableHeaderProps = {
   onManageColumns?: () => void;
   onChatToggle?: () => void;
   onSendEmail?: () => void;
+  onOpenTemplates?: () => void;
 };
 
 export const TableHeader = ({
@@ -26,6 +27,7 @@ export const TableHeader = ({
   onManageColumns,
   onChatToggle,
   onSendEmail,
+  ...props
 }: TableHeaderProps) => {
   return (
     <div className="sticky top-0 z-10 border-b border-zinc-800/50 bg-zinc-900/95 px-4 py-2 backdrop-blur-sm">
@@ -45,6 +47,18 @@ export const TableHeader = ({
             >
               <Settings className="mr-2 h-3.5 w-3.5" />
               <span className="hidden text-xs sm:inline">Columns</span>
+            </Button>
+          )}
+
+          {props.onOpenTemplates && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={props.onOpenTemplates}
+              className="h-8 border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+            >
+              <LayoutTemplate className="mr-2 h-3.5 w-3.5" />
+              <span className="hidden text-xs sm:inline">Templates</span>
             </Button>
           )}
 

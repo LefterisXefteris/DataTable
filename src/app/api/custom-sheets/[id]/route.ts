@@ -10,7 +10,7 @@ import { and, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { NextResponse } from 'next/server';
 import { db } from '@/libs/DB';
-import { customSheets } from '@/models/Schema';
+import { chatMessages, customSheets } from '@/models/Schema';
 import { CACHE_HEADERS } from '@/utils/cache';
 import { error, success } from '@/utils/errorHandler';
 
@@ -192,6 +192,16 @@ export async function DELETE(
         { status: 404 },
       );
     }
+
+    // Delete associated chat messages
+    await db
+      .delete(chatMessages)
+      .where(
+        and(
+          eq(chatMessages.sheetId, sheetId.toString()), // sheetId is stored as string in ChatMessages
+          eq(chatMessages.userId, userId),
+        ),
+      );
 
     // Invalidate cache after deletion
     revalidatePath('/dashboard');

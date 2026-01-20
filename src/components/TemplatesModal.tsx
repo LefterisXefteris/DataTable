@@ -1,0 +1,102 @@
+'use client';
+
+import { FileSpreadsheet, X } from 'lucide-react';
+import { Button } from './ui/button';
+
+export type Template = {
+  id: string;
+  name: string;
+  description: string;
+  icon?: React.ReactNode;
+};
+
+const TEMPLATES: Template[] = [
+  {
+    id: 'inventory',
+    name: 'Inventory Management',
+    description: 'Track stock levels, suppliers, and reorder points.',
+  },
+  {
+    id: 'staff-rota',
+    name: 'Staff Rota',
+    description: 'Weekly schedule for staff shifts and roles.',
+  },
+  {
+    id: 'hotel-bookings',
+    name: 'Hotel Bookings',
+    description: 'Manage guest reservations, rooms, and check-in/out dates.',
+  },
+  {
+    id: 'crm',
+    name: 'Simple CRM',
+    description: 'Track leads, contacts, and deal status.',
+  },
+  {
+    id: 'project-tracker',
+    name: 'Project Tracker',
+    description: 'Monitor task progress, assignees, and deadlines.',
+  },
+];
+
+type TemplatesModalProps = {
+  onClose: () => void;
+  onSelectTemplate: (templateId: string) => void;
+};
+
+export function TemplatesModal({ onClose, onSelectTemplate }: TemplatesModalProps) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+      <div className="relative flex h-auto max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 shadow-xl">
+        {/* Header */}
+        <div className="shrink-0 border-b border-zinc-800 bg-zinc-900/95 p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-semibold text-white">Templates</h2>
+              <p className="mt-1 text-sm text-zinc-400">
+                Start with a pre-built template to save time.
+              </p>
+            </div>
+            <button
+              onClick={onClose}
+              className="text-zinc-400 hover:text-white"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Templates List */}
+        <div className="flex-1 overflow-y-auto p-6">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {TEMPLATES.map(template => (
+              <button
+                key={template.id}
+                onClick={() => onSelectTemplate(template.id)}
+                className="flex flex-col items-start gap-2 rounded-lg border border-zinc-800 bg-zinc-800/30 p-4 text-left transition-all hover:border-blue-500 hover:bg-zinc-800"
+              >
+                <div className="flex w-full items-center justify-between">
+                  <div className="rounded-md bg-blue-500/20 p-2 text-blue-400">
+                    <FileSpreadsheet className="h-5 w-5" />
+                  </div>
+                </div>
+                <div>
+                  <h3 className="font-medium text-zinc-200">{template.name}</h3>
+                  <p className="mt-1 text-sm text-zinc-400">{template.description}</p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="shrink-0 border-t border-zinc-800 bg-zinc-900/95 p-6">
+          <div className="flex justify-end gap-3">
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

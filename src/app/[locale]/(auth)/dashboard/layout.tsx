@@ -27,7 +27,7 @@ export default async function DashboardLayout(props: {
               <div className="absolute inset-0 animate-pulse bg-red-500/20 blur-md" />
             </div>
             <div className="flex flex-col">
-              <span className="bg-gradient-to-r from-red-500 via-red-400 to-orange-400 bg-clip-text text-xl font-bold tracking-tight text-transparent">
+              <span className="bg-linear-to-r from-red-500 via-red-400 to-orange-400 bg-clip-text text-xl font-bold tracking-tight text-transparent">
                 DataTable
               </span>
               <span className="text-[0.6rem] font-medium tracking-wider text-zinc-500">
@@ -39,7 +39,6 @@ export default async function DashboardLayout(props: {
           {/* Navigation */}
           <DashboardNav
             userProfileText={t('user_profile_link')}
-            signOutText={t('sign_out')}
           />
         </div>
       </header>

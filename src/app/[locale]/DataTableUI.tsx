@@ -9,6 +9,7 @@ import { DataTableChat } from '@/components/DataTableChat';
 import { DeleteConfirmationModal } from '@/components/DeleteConfirmationModal';
 import { FlexibleImageUploadModal } from '@/components/FlexibleImageUploadModal';
 import { SendEmailModal } from '@/components/SendEmailModal';
+import { TemplatesModal } from '@/components/TemplatesModal';
 import { useModal } from '@/hooks/useModal';
 import { DEFAULT_COLUMNS, migrateRowData } from '@/lib/sheets/columnManager';
 import { TableBody, TableColumnHeaders, TableHeader } from './datatable/components';
@@ -41,6 +42,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
   const [showImageUploadModal, setShowImageUploadModal] = useState(false);
   const [showChatSidebar, setShowChatSidebar] = useState(false);
   const [showEmailModal, setShowEmailModal] = useState(false);
+  const [showTemplatesModal, setShowTemplatesModal] = useState(false);
   const [paginationDate, setPaginationDate] = useState<Date>(() => new Date()); // For date-based pagination
   const columnManagerModal = useModal();
   const renameInputRef = useRef<HTMLInputElement>(null);
@@ -279,13 +281,37 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
     setEditingSheetName(currentName);
   };
 
-  const handleRenameSheet = (sheetId: number | string) => {
-    if (editingSheetName.trim()) {
+  const handleRenameSheet = async (sheetId: number | string) => {
+    const newName = editingSheetName.trim();
+    if (newName) {
+      // Optimistic update
       setSheets(prevSheets =>
         prevSheets.map(sheet =>
-          sheet.id === sheetId ? { ...sheet, name: editingSheetName.trim() } : sheet,
+          sheet.id === sheetId ? { ...sheet, name: newName } : sheet,
         ),
       );
+
+      const sheet = sheets.find(s => s.id === sheetId);
+
+      // Persist to database if it's a custom sheet
+      if (sheet?.sheetType === 'custom') {
+        try {
+          const response = await fetch(`/api/custom-sheets/${sheetId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sheetName: newName }),
+          });
+
+          if (!response.ok) {
+            throw new Error('Failed to update sheet name');
+          }
+        } catch (error) {
+          console.error('Error saving sheet name:', error);
+          // eslint-disable-next-line no-alert
+          alert('Failed to save sheet name to database');
+          // Revert optimistic update? For now, we'll keep it as user feedback is alerted.
+        }
+      }
     }
     setEditingSheetId(null);
     setEditingSheetName('');
@@ -738,10 +764,80 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
         onSave={actions.handleSave}
         onExport={handleExportToExcel}
         onImageUpload={handleImageUpload}
-        onManageColumns={columnManagerModal.open}
         onChatToggle={() => setShowChatSidebar(!showChatSidebar)}
         onSendEmail={() => setShowEmailModal(true)}
+        onOpenTemplates={() => setShowTemplatesModal(true)}
       />
+
+      {showTemplatesModal && (
+        <TemplatesModal
+          onClose={() => setShowTemplatesModal(false)}
+          onSelectTemplate={async (templateId) => {
+            setShowTemplatesModal(false);
+
+            if (templateId === 'project-tracker') {
+              const sheetName = 'Project Tracker';
+              const columns = DEFAULT_COLUMNS.projectTracker;
+
+              if (!columns) {
+                // eslint-disable-next-line no-alert
+                alert('Template configuration not found.');
+                return;
+              }
+
+              try {
+                // Save to database
+                const response = await fetch('/api/custom-sheets', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    sheetName,
+                    sheetType: 'custom',
+                    columns,
+                    rows: [], // Empty sheet
+                    metadata: {
+                      source: 'template',
+                      templateId,
+                      createdAt: new Date().toISOString(),
+                    },
+                  }),
+                });
+
+                if (!response.ok) {
+                  throw new Error('Failed to create template sheet');
+                }
+
+                const result = await response.json();
+                const savedSheet = result.data;
+                const sheetId = typeof savedSheet.id === 'string' ? Number.parseInt(savedSheet.id, 10) : savedSheet.id;
+
+                const newSheet: Sheet = {
+                  id: sheetId,
+                  name: savedSheet.sheetName,
+                  data: [],
+                  columns: savedSheet.columns,
+                  sheetType: 'custom',
+                  isCore: false,
+                  pagination: DEFAULT_PAGINATION,
+                };
+
+                setSheets(prevSheets => [...prevSheets, newSheet]);
+                setActiveSheetId(sheetId);
+
+                // eslint-disable-next-line no-alert
+                alert('Project Tracker sheet created successfully!');
+              } catch (error) {
+                console.error('Failed to create template sheet:', error);
+                // eslint-disable-next-line no-alert
+                alert('Failed to create template sheet. Please try again.');
+              }
+            } else {
+              // eslint-disable-next-line no-alert
+              alert(`Selected template: ${templateId}. This template is not yet implemented.`);
+            }
+          }}
+        />
+      )}
 
       <div className="flex h-[calc(100vh-90px)] flex-col md:h-[calc(100vh-70px)]">
         {/* Sheet Tabs Container */}
@@ -840,10 +936,10 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
         <div ref={tableContainerRef} className="flex-1 overflow-auto bg-zinc-950">
           <div className="min-h-full pb-32">
             <table className="w-full table-fixed border-collapse">
-              {/* Only show headers for non-custom sheets */}
-              {activeSheet.sheetType !== 'custom' && (
-                <TableColumnHeaders columns={activeSheet.columns} />
-              )}
+              <TableColumnHeaders
+                columns={activeSheet.columns}
+                onAddColumn={activeSheet.sheetType === 'custom' ? columnManagerModal.open : undefined}
+              />
               <TableBody
                 rows={state.rows}
                 columns={activeSheet.columns}
