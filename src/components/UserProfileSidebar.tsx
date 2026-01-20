@@ -69,15 +69,15 @@ export function UserProfileSidebar({ open, onOpenChange }: UserProfileSidebarPro
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="flex w-full flex-col border-l border-white/10 bg-zinc-950/80 p-0 text-white shadow-2xl backdrop-blur-xl transition-all duration-500 sm:max-w-md"
+        className="flex w-full flex-col border-l border-white/5 bg-zinc-900/80 p-0 text-white shadow-2xl backdrop-blur-md transition-all duration-500 sm:max-w-md"
       >
-        <SheetHeader className="border-b border-white/5 bg-white/5 px-6 py-6 backdrop-blur-md">
+        <SheetHeader className="border-b border-white/5 bg-white/5 px-6 py-4 backdrop-blur-xl">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-indigo-500 to-purple-600 shadow-lg shadow-purple-500/20">
               <User className="h-5 w-5 text-white" />
             </div>
             <div className="text-left">
-              <SheetTitle className="text-xl font-bold text-white">My Account</SheetTitle>
+              <SheetTitle className="text-base font-bold text-white">My Account</SheetTitle>
               <SheetDescription className="text-xs font-medium text-zinc-400">
                 Manage your settings and subscription
               </SheetDescription>
@@ -87,30 +87,24 @@ export function UserProfileSidebar({ open, onOpenChange }: UserProfileSidebarPro
 
         <div className="flex-1 overflow-y-auto px-6 py-6">
           {/* User Avatar Section */}
-          <div className="relative mb-8 overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/60 p-6 shadow-lg backdrop-blur-sm">
-            {/* Decorative Background gradient */}
-            <div className="absolute top-0 right-0 -mt-16 -mr-16 h-32 w-32 rounded-full bg-indigo-500/20 blur-3xl" />
-            <div className="absolute bottom-0 left-0 -mb-16 -ml-16 h-32 w-32 rounded-full bg-purple-500/20 blur-3xl" />
+          <div className="relative mb-8 flex flex-col items-center rounded-2xl border border-white/5 bg-zinc-800/60 p-6 shadow-md backdrop-blur-sm">
+            <Avatar className="h-24 w-24 border-4 border-zinc-900 shadow-xl">
+              <AvatarImage src={user?.imageUrl} alt={user?.fullName || 'User'} />
+              <AvatarFallback className="bg-linear-to-br from-indigo-500 to-purple-600 text-2xl font-bold text-white">
+                {getInitials()}
+              </AvatarFallback>
+            </Avatar>
 
-            <div className="relative z-10 flex flex-col items-center">
-              <Avatar className="h-24 w-24 border-4 border-zinc-900 shadow-xl">
-                <AvatarImage src={user?.imageUrl} alt={user?.fullName || 'User'} />
-                <AvatarFallback className="bg-linear-to-br from-indigo-500 to-purple-600 text-2xl font-bold text-white">
-                  {getInitials()}
-                </AvatarFallback>
-              </Avatar>
-
-              <h3 className="mt-4 text-xl font-bold tracking-tight text-white">
-                {user?.fullName || 'Anonymous User'}
-              </h3>
-              <p className="flex items-center gap-1.5 text-sm font-medium text-zinc-400">
-                <Mail className="h-3.5 w-3.5" />
-                {user?.primaryEmailAddress?.emailAddress || 'No email'}
-                {user?.primaryEmailAddress?.verification?.status === 'verified' && (
-                  <Shield className="h-3.5 w-3.5 text-green-400" />
-                )}
-              </p>
-            </div>
+            <h3 className="mt-4 text-xl font-bold tracking-tight text-white">
+              {user?.fullName || 'Anonymous User'}
+            </h3>
+            <p className="flex items-center gap-1.5 text-sm font-medium text-zinc-400">
+              <Mail className="h-3.5 w-3.5" />
+              {user?.primaryEmailAddress?.emailAddress || 'No email'}
+              {user?.primaryEmailAddress?.verification?.status === 'verified' && (
+                <Shield className="h-3.5 w-3.5 text-green-400" />
+              )}
+            </p>
           </div>
 
           <div className="space-y-6">

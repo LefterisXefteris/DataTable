@@ -79,14 +79,14 @@ export const DEFAULT_COLUMNS: Record<string, ColumnDefinition[]> = {
 
   staffRota: [
     createColumn('Employee Name', 'text', { required: true, locked: true }),
-    createColumn('Position', 'text', { required: true }),
-    createColumn('Shift Date', 'date', { required: true }),
-    createColumn('Start Time', 'text', { required: true }),
-    createColumn('End Time', 'text', { required: true }),
-    createColumn('Location', 'text'),
-    createColumn('Status', 'dropdown', {
-      options: ['Scheduled', 'Confirmed', 'Pending', 'Cancelled'],
-    }),
+    createColumn('Role', 'text', { required: true }),
+    createColumn('Monday', 'text'),
+    createColumn('Tuesday', 'text'),
+    createColumn('Wednesday', 'text'),
+    createColumn('Thursday', 'text'),
+    createColumn('Friday', 'text'),
+    createColumn('Saturday', 'text'),
+    createColumn('Sunday', 'text'),
   ],
 
   bookings: [
@@ -117,7 +117,7 @@ export const DEFAULT_COLUMNS: Record<string, ColumnDefinition[]> = {
       options: ['To Do', 'In Progress', 'Blocked', 'Done'],
       defaultValue: 'To Do',
     }),
-    createColumn('priority', 'dropdown', {
+    createColumn('Priority', 'dropdown', {
       options: ['Low', 'Medium', 'High'],
       defaultValue: 'Medium',
     }),

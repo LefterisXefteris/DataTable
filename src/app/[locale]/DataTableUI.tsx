@@ -938,7 +938,36 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                     sheetName,
                     sheetType: 'custom',
                     columns,
-                    rows: [], // Empty sheet
+                    rows: [
+                      {
+                        taskName: 'Set up project repository',
+                        assignee: 'Alex',
+                        status: 'Done',
+                        priority: 'High',
+                        dueDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+                      },
+                      {
+                        taskName: 'Design database schema',
+                        assignee: 'Sarah',
+                        status: 'In Progress',
+                        priority: 'High',
+                        dueDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+                      },
+                      {
+                        taskName: 'Build API endpoints',
+                        assignee: 'Mike',
+                        status: 'To Do',
+                        priority: 'Medium',
+                        dueDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+                      },
+                      {
+                        taskName: 'Write documentation',
+                        assignee: 'Alex',
+                        status: 'To Do',
+                        priority: 'Low',
+                        dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+                      },
+                    ],
                     metadata: {
                       source: 'template',
                       templateId,
@@ -969,6 +998,93 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                 setActiveSheetId(sheetId);
 
                 // console.log('Project Tracker sheet created successfully!');
+              } catch (error) {
+                console.error('Failed to create template sheet:', error);
+                // eslint-disable-next-line no-alert
+                alert('Failed to create template sheet. Please try again.');
+              }
+            } else if (templateId === 'staff-rota') {
+              const sheetName = 'Staff Rota';
+              const columns = DEFAULT_COLUMNS.staffRota;
+
+              if (!columns) {
+                // eslint-disable-next-line no-alert
+                alert('Template configuration not found.');
+                return;
+              }
+
+              try {
+                // Save to database
+                const response = await fetch('/api/custom-sheets', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    sheetName,
+                    sheetType: 'custom',
+                    columns,
+                    rows: [
+                      {
+                        employeeName: 'Sarah Jenkins',
+                        role: 'Manager',
+                        monday: '09:00 - 17:00',
+                        tuesday: '09:00 - 17:00',
+                        wednesday: '09:00 - 17:00',
+                        thursday: '09:00 - 17:00',
+                        friday: '09:00 - 17:00',
+                        saturday: 'OFF',
+                        sunday: 'OFF',
+                      },
+                      {
+                        employeeName: 'Mike Ross',
+                        role: 'Chef',
+                        monday: '10:00 - 22:00',
+                        tuesday: '10:00 - 22:00',
+                        wednesday: 'OFF',
+                        thursday: 'OFF',
+                        friday: '10:00 - 22:00',
+                        saturday: '10:00 - 22:00',
+                        sunday: '10:00 - 22:00',
+                      },
+                      {
+                        employeeName: 'Emily Blunt',
+                        role: 'Waitress',
+                        monday: 'OFF',
+                        tuesday: 'OFF',
+                        wednesday: '12:00 - 20:00',
+                        thursday: '12:00 - 20:00',
+                        friday: '12:00 - 20:00',
+                        saturday: '16:00 - 00:00',
+                        sunday: '16:00 - 00:00',
+                      },
+                    ],
+                    metadata: {
+                      source: 'template',
+                      templateId,
+                      createdAt: new Date().toISOString(),
+                    },
+                  }),
+                });
+
+                if (!response.ok) {
+                  throw new Error('Failed to create template sheet');
+                }
+
+                const result = await response.json();
+                const savedSheet = result.data;
+                const sheetId = typeof savedSheet.id === 'string' ? Number.parseInt(savedSheet.id, 10) : savedSheet.id;
+
+                const newSheet: Sheet = {
+                  id: sheetId,
+                  name: savedSheet.sheetName,
+                  data: [],
+                  columns: savedSheet.columns,
+                  sheetType: 'custom',
+                  isCore: false,
+                  pagination: DEFAULT_PAGINATION,
+                };
+
+                setSheets(prevSheets => [...prevSheets, newSheet]);
+                setActiveSheetId(sheetId);
               } catch (error) {
                 console.error('Failed to create template sheet:', error);
                 // eslint-disable-next-line no-alert
