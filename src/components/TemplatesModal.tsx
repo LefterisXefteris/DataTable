@@ -36,6 +36,11 @@ const TEMPLATES: Template[] = [
     name: 'Project Tracker',
     description: 'Monitor task progress, assignees, and deadlines.',
   },
+  {
+    id: 'payroll',
+    name: 'Payroll Calculator',
+    description: 'Calculate staff pay based on Rota shifts.',
+  },
 ];
 
 type TemplatesModalProps = {

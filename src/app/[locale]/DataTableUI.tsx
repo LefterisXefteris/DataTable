@@ -1090,6 +1090,132 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                 // eslint-disable-next-line no-alert
                 alert('Failed to create template sheet. Please try again.');
               }
+            } else if (templateId === 'payroll') {
+              const sheetName = 'Payroll';
+              const columns = DEFAULT_COLUMNS.payroll;
+
+              if (!columns) {
+                // eslint-disable-next-line no-alert
+                alert('Template configuration not found.');
+                return;
+              }
+
+              // COLLABORATION LOGIC: Find Staff Rota
+              const rotaSheet = sheets.find(s => s.name === 'Staff Rota');
+              const payrollRows: Record<string, any>[] = [];
+
+              if (rotaSheet) {
+                // Parse shifts and calculate pay
+                rotaSheet.data.filter(row => !row.isDeleted).forEach((staffRow) => {
+                  let totalHours = 0;
+                  const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+                  days.forEach((day) => {
+                    const shift = String(staffRow[day] || '').toLowerCase(); // e.g. "09:00 - 17:00"
+                    if (shift && shift.includes('-')) {
+                      const [startStr, endStr] = shift.split('-').map(s => s.trim());
+                      if (startStr && endStr) {
+                        try {
+                          // Simple parse "HH:MM"
+                          const parseTime = (t: string) => {
+                            const parts = t.split(':').map(Number);
+                            const h = parts[0] ?? 0;
+                            const m = parts[1] ?? 0;
+                            return h + (m / 60);
+                          };
+                          const start = parseTime(startStr);
+                          let end = parseTime(endStr);
+                          // Handle crossing midnight (e.g. 16:00 - 00:00)
+                          if (end < start) {
+                            end += 24;
+                          }
+
+                          const duration = end - start;
+                          if (duration > 0) {
+                            totalHours += duration;
+                          }
+                        } catch {
+                          console.warn('Failed to parse shift:', shift);
+                        }
+                      }
+                    }
+                  });
+
+                  // Add to Payroll Rows
+                  // Helper to find ID for column name "Employee Name" -> "employeeName"
+                  // Actually, Rota uses "employeeName", Payroll uses "employeeName".
+                  // We should dynamically find IDs if possible, but hardcoded keys based on DEFAULT_COLUMNS is acceptable for this specific template integration.
+                  payrollRows.push({
+                    employeeName: staffRow.employeeName || 'Unknown',
+                    role: staffRow.role || 'Staff',
+                    totalHours: Math.round(totalHours * 100) / 100,
+                    hourlyRate: 15,
+                    totalPay: Math.round(totalHours * 15 * 100) / 100,
+                    status: 'Pending',
+                  });
+                });
+              }
+
+              // Fallback if no data or no Rota
+              if (payrollRows.length === 0) {
+                payrollRows.push({
+                  employeeName: 'Example Staff',
+                  role: 'Staff',
+                  totalHours: 0,
+                  hourlyRate: 15,
+                  totalPay: 0,
+                  status: 'Pending',
+                });
+                if (!rotaSheet) {
+                  // eslint-disable-next-line no-alert
+                  alert('Tip: Create a "Staff Rota" sheet first to automatically calculate pay!');
+                }
+              }
+
+              try {
+                // Save to database
+                const response = await fetch('/api/custom-sheets', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    sheetName,
+                    sheetType: 'custom',
+                    columns,
+                    rows: payrollRows,
+                    metadata: {
+                      source: 'template',
+                      templateId,
+                      linkedSheet: rotaSheet ? rotaSheet.name : undefined,
+                      createdAt: new Date().toISOString(),
+                    },
+                  }),
+                });
+
+                if (!response.ok) {
+                  throw new Error('Failed to create template sheet');
+                }
+
+                const result = await response.json();
+                const savedSheet = result.data;
+                const sheetId = typeof savedSheet.id === 'string' ? Number.parseInt(savedSheet.id, 10) : savedSheet.id;
+
+                const newSheet: Sheet = {
+                  id: sheetId,
+                  name: savedSheet.sheetName,
+                  data: [],
+                  columns: savedSheet.columns,
+                  sheetType: 'custom',
+                  isCore: false,
+                  pagination: DEFAULT_PAGINATION,
+                };
+
+                setSheets(prevSheets => [...prevSheets, newSheet]);
+                setActiveSheetId(sheetId);
+              } catch (error) {
+                console.error('Failed to create template sheet:', error);
+                // eslint-disable-next-line no-alert
+                alert('Failed to create template sheet. Please try again.');
+              }
             } else {
               // eslint-disable-next-line no-alert
               alert(`Selected template: ${templateId}. This template is not yet implemented.`);

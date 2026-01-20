@@ -89,6 +89,18 @@ export const DEFAULT_COLUMNS: Record<string, ColumnDefinition[]> = {
     createColumn('Sunday', 'text'),
   ],
 
+  payroll: [
+    createColumn('Employee Name', 'text', { required: true, locked: true }),
+    createColumn('Role', 'text', { required: true, locked: true }),
+    createColumn('Total Hours', 'number', { required: true }),
+    createColumn('Hourly Rate', 'number', { defaultValue: 15 }),
+    createColumn('Total Pay', 'number', { required: true }), // In a real app this would be a formula column
+    createColumn('Status', 'dropdown', {
+      options: ['Pending', 'Processing', 'Paid'],
+      defaultValue: 'Pending',
+    }),
+  ],
+
   bookings: [
     createColumn('Customer Name', 'text', { required: true, locked: true }),
     createColumn('Party Size', 'number', { required: true }),
