@@ -1,4 +1,4 @@
-import { AlertCircle, Camera, CheckCircle2, Cloud, Download, LayoutTemplate, Loader2, Mail, Settings, Sparkles } from 'lucide-react';
+import { AlertCircle, Camera, CheckCircle2, Cloud, Download, LayoutTemplate, Loader2, Mail, MessageCircle, Settings, Sparkles } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
@@ -13,6 +13,7 @@ type TableHeaderProps = {
   onManageColumns?: () => void;
   onChatToggle?: () => void;
   onSendEmail?: () => void;
+  onSendWhatsApp?: () => void;
   onOpenTemplates?: () => void;
 };
 
@@ -30,7 +31,7 @@ export const TableHeader = ({
   ...props
 }: TableHeaderProps) => {
   return (
-    <div className="sticky top-0 z-10 border-b border-zinc-800/50 bg-zinc-900/95 px-4 py-2 backdrop-blur-sm">
+    <div className="sticky top-0 z-10 border-b border-border/50 bg-background/95 px-4 py-2 backdrop-blur-sm">
       <div className="flex items-center justify-between gap-3">
         {hasChanges && (
           <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-500">
@@ -43,7 +44,7 @@ export const TableHeader = ({
               variant="outline"
               size="sm"
               onClick={onManageColumns}
-              className="h-8 border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+              className="h-8 border-border bg-muted/20 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             >
               <Settings className="mr-2 h-3.5 w-3.5" />
               <span className="hidden text-xs sm:inline">Columns</span>
@@ -55,7 +56,7 @@ export const TableHeader = ({
               variant="outline"
               size="sm"
               onClick={props.onOpenTemplates}
-              className="h-8 border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+              className="h-8 border-border bg-muted/20 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             >
               <LayoutTemplate className="mr-2 h-3.5 w-3.5" />
               <span className="hidden text-xs sm:inline">Templates</span>
@@ -67,7 +68,7 @@ export const TableHeader = ({
               variant="outline"
               size="sm"
               onClick={onImageUpload}
-              className="h-8 border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+              className="h-8 border-border bg-muted/20 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             >
               <Camera className="mr-2 h-3.5 w-3.5" />
               <span className="hidden text-xs sm:inline">Photo</span>
@@ -79,7 +80,7 @@ export const TableHeader = ({
               variant="outline"
               size="sm"
               onClick={onExport}
-              className="h-8 border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+              className="h-8 border-border bg-muted/20 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             >
               <Download className="mr-2 h-3.5 w-3.5" />
               <span className="hidden text-xs sm:inline">Export</span>
@@ -91,10 +92,22 @@ export const TableHeader = ({
               variant="outline"
               size="sm"
               onClick={onSendEmail}
-              className="h-8 border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+              className="h-8 border-border bg-muted/20 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             >
               <Mail className="mr-2 h-3.5 w-3.5" />
               <span className="hidden text-xs sm:inline">Send Email</span>
+            </Button>
+          )}
+
+          {props.onSendWhatsApp && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={props.onSendWhatsApp}
+              className="h-8 border-border bg-muted/20 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            >
+              <MessageCircle className="mr-2 h-3.5 w-3.5 text-green-500" />
+              <span className="hidden text-xs sm:inline">WhatsApp</span>
             </Button>
           )}
 
@@ -103,14 +116,14 @@ export const TableHeader = ({
               variant="outline"
               size="sm"
               onClick={onChatToggle}
-              className="h-8 border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+              className="h-8 border-border bg-muted/20 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             >
               <Sparkles className="mr-2 h-3.5 w-3.5 text-purple-400" />
               <span className="hidden text-xs sm:inline">AI Chat</span>
             </Button>
           )}
 
-          <div className="flex h-8 items-center gap-2 px-2 text-xs font-medium text-zinc-400">
+          <div className="flex h-8 items-center gap-2 px-2 text-xs font-medium text-muted-foreground">
             {isPending || (hasChanges && !success)
               ? (
                   <>

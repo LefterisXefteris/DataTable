@@ -129,22 +129,22 @@ export function ImageUploadModal({ onClose, onConfirm }: ImageUploadModalProps) 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
-      <div className="relative max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
+      <div className="relative max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl">
         {/* Header */}
         <div className="mb-6 flex items-center justify-between">
           <div>
-            <h2 className="text-2xl font-bold text-white">Upload Stock Count Photo</h2>
-            <p className="mt-1 text-sm text-zinc-400">
+            <h2 className="text-2xl font-bold text-foreground">Upload Stock Count Photo</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
               Upload business inventory data - AI will extract items automatically
             </p>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-muted-foreground/80">
               Accepts: inventory lists, handwritten counts, spreadsheet screenshots
             </p>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <X className="h-5 w-5" />
           </button>
@@ -162,11 +162,11 @@ export function ImageUploadModal({ onClose, onConfirm }: ImageUploadModalProps) 
                     fileInputRef.current?.click();
                   }
                 }}
-                className="cursor-pointer rounded-xl border-2 border-dashed border-zinc-700 bg-zinc-800/50 p-12 text-center transition-all hover:border-red-500/50 hover:bg-zinc-800"
+                className="cursor-pointer rounded-xl border-2 border-dashed border-border bg-muted/50 p-12 text-center transition-all hover:border-red-500/50 hover:bg-muted"
               >
-                <Upload className="mx-auto h-16 w-16 text-zinc-600" />
-                <p className="mt-4 text-lg font-medium text-zinc-300">Click to upload image</p>
-                <p className="mt-2 text-sm text-zinc-500">
+                <Upload className="mx-auto h-16 w-16 text-muted-foreground" />
+                <p className="mt-4 text-lg font-medium text-foreground">Click to upload image</p>
+                <p className="mt-2 text-sm text-muted-foreground">
                   PNG, JPG up to 10MB
                 </p>
                 <input
@@ -181,9 +181,9 @@ export function ImageUploadModal({ onClose, onConfirm }: ImageUploadModalProps) 
           : (
               <div className="space-y-6">
                 {/* Image Preview */}
-                <div className="relative rounded-xl border border-zinc-800 bg-zinc-950 p-4">
+                <div className="relative rounded-xl border border-border bg-card p-4">
                   <div className="mb-2 flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm text-zinc-400">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <FileImage className="h-4 w-4" />
                       <span>{selectedImage?.name}</span>
                     </div>
@@ -193,7 +193,7 @@ export function ImageUploadModal({ onClose, onConfirm }: ImageUploadModalProps) 
                         setSelectedImage(null);
                         setParsedItems([]);
                       }}
-                      className="text-sm text-red-400 hover:text-red-300"
+                      className="text-sm text-red-500 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300"
                     >
                       Change Image
                     </button>
@@ -221,13 +221,13 @@ export function ImageUploadModal({ onClose, onConfirm }: ImageUploadModalProps) 
 
                 {/* Processing State */}
                 {isProcessing && (
-                  <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-8 text-center">
+                  <div className="rounded-xl border border-border bg-card p-8 text-center">
                     <Loader2 className="mx-auto h-12 w-12 animate-spin text-red-500" />
-                    <p className="mt-4 text-lg font-medium text-white">AI is analyzing your image...</p>
-                    <p className="mt-2 text-sm text-zinc-400">
+                    <p className="mt-4 text-lg font-medium text-foreground">AI is analyzing your image...</p>
+                    <p className="mt-2 text-sm text-muted-foreground">
                       Extracting inventory items with gpt-4o-mini
                     </p>
-                    <p className="mt-1 text-xs text-zinc-500">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       This usually takes 2-4 seconds
                     </p>
                   </div>
@@ -236,23 +236,23 @@ export function ImageUploadModal({ onClose, onConfirm }: ImageUploadModalProps) 
                 {/* Error State */}
                 {error && (
                   <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-center">
-                    <p className="text-sm text-red-400">{error}</p>
+                    <p className="text-sm text-red-500 dark:text-red-400">{error}</p>
                   </div>
                 )}
 
                 {/* Parsed Items */}
                 {parsedItems.length > 0 && (
-                  <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-6">
+                  <div className="rounded-xl border border-border bg-card p-6">
                     <div className="mb-4 flex items-center gap-2">
                       <CheckCircle2 className="h-5 w-5 text-green-500" />
-                      <h3 className="text-lg font-semibold text-white">
+                      <h3 className="text-lg font-semibold text-foreground">
                         Found
                         {' '}
                         {parsedItems.length}
                         {' '}
                         items
                       </h3>
-                      <span className="text-sm text-zinc-400">
+                      <span className="text-sm text-muted-foreground">
                         (Review and edit before adding)
                       </span>
                     </div>
@@ -260,36 +260,35 @@ export function ImageUploadModal({ onClose, onConfirm }: ImageUploadModalProps) 
                     <div className="max-h-64 space-y-2 overflow-y-auto">
                       {parsedItems.map((item, index) => (
                         <div
-                          // eslint-disable-next-line react/no-array-index-key
                           key={`${item.itemName}-${index}`}
-                          className="flex items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-900 p-3"
+                          className="flex items-center gap-3 rounded-lg border border-border bg-card/50 p-3"
                         >
                           <div className="grid flex-1 grid-cols-3 gap-3">
                             <input
                               type="text"
                               value={item.itemName}
                               onChange={e => handleEditItem(index, 'itemName', e.target.value)}
-                              className="rounded border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white"
+                              className="rounded border border-input bg-background px-3 py-2 text-sm text-foreground focus:ring-1 focus:ring-ring focus:outline-none"
                               placeholder="Item name"
                             />
                             <input
                               type="number"
                               value={item.quantity}
                               onChange={e => handleEditItem(index, 'quantity', Number(e.target.value))}
-                              className="rounded border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white"
+                              className="rounded border border-input bg-background px-3 py-2 text-sm text-foreground focus:ring-1 focus:ring-ring focus:outline-none"
                               placeholder="Quantity"
                             />
                             <input
                               type="text"
                               value={item.unit}
                               onChange={e => handleEditItem(index, 'unit', e.target.value)}
-                              className="rounded border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white"
+                              className="rounded border border-input bg-background px-3 py-2 text-sm text-foreground focus:ring-1 focus:ring-ring focus:outline-none"
                               placeholder="Unit"
                             />
                           </div>
                           <button
                             onClick={() => handleRemoveItem(index)}
-                            className="rounded p-2 text-red-400 hover:bg-red-500/10"
+                            className="rounded p-2 text-red-500 hover:bg-red-500/10 dark:text-red-400"
                           >
                             <X className="h-4 w-4" />
                           </button>
@@ -300,7 +299,7 @@ export function ImageUploadModal({ onClose, onConfirm }: ImageUploadModalProps) 
                     <div className="mt-6 flex gap-3">
                       <button
                         onClick={onClose}
-                        className="flex-1 rounded-lg border border-zinc-700 bg-zinc-800 px-6 py-3 font-medium text-zinc-300 transition-all hover:bg-zinc-700"
+                        className="flex-1 rounded-lg border border-border bg-secondary px-6 py-3 font-medium text-secondary-foreground transition-all hover:bg-secondary/80"
                       >
                         Cancel
                       </button>

@@ -136,19 +136,6 @@ export async function POST(req: Request) {
 - Sheet Type: ${context?.sheetType || 'Unknown'}
 - User ID: ${userId}${columnsInfo}${dataPreview}`;
 
-    // --- SAVE USER MESSAGE ---
-    const lastUserMessage = validMessages[validMessages.length - 1];
-    if (lastUserMessage && context?.sheetId) {
-      // Note: We only save text content to DB for now to save space/complexity
-      // In a real app we'd upload image to storage and save URL.
-      await db.insert(chatMessages).values({
-        userId,
-        sheetId: String(context.sheetId),
-        role: 'user',
-        content: lastUserMessage.content || '[Image Attached]',
-      });
-    }
-
     // Format messages for GPT-4o Vision
     const formattedMessages = [
       { role: 'system', content: `${SYSTEM_PROMPT}\n\nYou can also see images uploaded by the user. Use this ability to help them transcribe data from screenshots or understand visual layouts.` },
@@ -180,14 +167,33 @@ export async function POST(req: Request) {
 
     const fullResponse = completion.choices[0]?.message?.content || 'Sorry, I couldn\'t generate a response.';
 
-    // --- SAVE ASSISTANT RESPONSE ---
+    // --- SAVE USER AND ASSISTANT MESSAGES IN PARALLEL ---
     if (context?.sheetId) {
-      await db.insert(chatMessages).values({
-        userId,
-        sheetId: String(context.sheetId),
-        role: 'assistant',
-        content: fullResponse,
-      });
+      const lastUserMessage = validMessages[validMessages.length - 1];
+      const savePromises = [];
+
+      if (lastUserMessage) {
+        savePromises.push(
+          db.insert(chatMessages).values({
+            userId,
+            sheetId: String(context.sheetId),
+            role: 'user',
+            content: lastUserMessage.content || '[Image Attached]',
+          }),
+        );
+      }
+
+      savePromises.push(
+        db.insert(chatMessages).values({
+          userId,
+          sheetId: String(context.sheetId),
+          role: 'assistant',
+          content: fullResponse,
+        }),
+      );
+
+      // Execute all inserts in parallel (non-blocking for response)
+      Promise.all(savePromises).catch(err => console.error('Failed to save chat messages:', err));
     }
 
     // Parse for explicit ACTION: blocks

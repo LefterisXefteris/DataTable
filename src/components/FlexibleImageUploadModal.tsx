@@ -161,19 +161,19 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
-      <div className="relative max-h-[90vh] w-full max-w-6xl overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
+      <div className="relative max-h-[90vh] w-full max-w-6xl overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl">
         {/* Header */}
         <div className="mb-6 flex items-center justify-between">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight text-white">Import Data from Image</h2>
-            <p className="mt-2 text-sm text-zinc-400">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground">Import Data from Image</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
               AI automatically detects columns and extracts data from your photos.
             </p>
 
             <div className="mt-3 flex flex-wrap gap-2">
               {['Spreadsheets', 'Handwritten Tables', 'Invoices', 'Receipts'].map(item => (
-                <span key={item} className="inline-flex items-center rounded-md bg-zinc-800 px-2 py-1 text-xs font-medium text-zinc-300 ring-1 ring-zinc-700/50 ring-inset">
+                <span key={item} className="inline-flex items-center rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground ring-1 ring-border ring-inset">
                   {item}
                 </span>
               ))}
@@ -186,7 +186,7 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <X className="h-5 w-5" />
           </button>
@@ -204,11 +204,11 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
                     fileInputRef.current?.click();
                   }
                 }}
-                className="cursor-pointer rounded-xl border-2 border-dashed border-zinc-700 bg-zinc-800/50 p-12 text-center transition-all hover:border-red-500/50 hover:bg-zinc-800"
+                className="cursor-pointer rounded-xl border-2 border-dashed border-border bg-muted/50 p-12 text-center transition-all hover:border-red-500/50 hover:bg-muted"
               >
-                <Upload className="mx-auto h-16 w-16 text-zinc-600" />
-                <p className="mt-4 text-lg font-medium text-zinc-300">Click to upload image</p>
-                <p className="mt-2 text-sm text-zinc-500">
+                <Upload className="mx-auto h-16 w-16 text-muted-foreground" />
+                <p className="mt-4 text-lg font-medium text-foreground">Click to upload image</p>
+                <p className="mt-2 text-sm text-muted-foreground">
                   PNG, JPG up to 5MB
                 </p>
                 <input
@@ -223,9 +223,9 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
           : (
               <div className="space-y-6">
                 {/* Image Preview */}
-                <div className="relative rounded-xl border border-zinc-800 bg-zinc-950 p-4">
+                <div className="relative rounded-xl border border-border bg-card p-4">
                   <div className="mb-2 flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm text-zinc-400">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <FileImage className="h-4 w-4" />
                       <span>{selectedImage?.name}</span>
                     </div>
@@ -235,7 +235,7 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
                         setSelectedImage(null);
                         setExtractedData(null);
                       }}
-                      className="text-sm text-red-400 hover:text-red-300"
+                      className="text-sm text-red-500 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300"
                     >
                       Change Image
                     </button>
@@ -263,13 +263,13 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
 
                 {/* Processing State */}
                 {isProcessing && (
-                  <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-8 text-center">
+                  <div className="rounded-xl border border-border bg-card p-8 text-center">
                     <Loader2 className="mx-auto h-12 w-12 animate-spin text-red-500" />
-                    <p className="mt-4 text-lg font-medium text-white">AI is analyzing your image...</p>
-                    <p className="mt-2 text-sm text-zinc-400">
+                    <p className="mt-4 text-lg font-medium text-foreground">AI is analyzing your image...</p>
+                    <p className="mt-2 text-sm text-muted-foreground">
                       Detecting columns and extracting data with gpt-4o-mini
                     </p>
-                    <p className="mt-1 text-xs text-zinc-500">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       This usually takes 2-4 seconds
                     </p>
                   </div>
@@ -278,16 +278,16 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
                 {/* Error State */}
                 {error && (
                   <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-center">
-                    <p className="text-sm text-red-400">{error}</p>
+                    <p className="text-sm text-red-500 dark:text-red-400">{error}</p>
                   </div>
                 )}
 
                 {/* Extracted Data */}
                 {extractedData && extractedData.rows.length > 0 && (
-                  <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-6">
+                  <div className="rounded-xl border border-border bg-card p-6">
                     <div className="mb-4 flex items-center gap-2">
                       <CheckCircle2 className="h-5 w-5 text-green-500" />
-                      <h3 className="text-lg font-semibold text-white">
+                      <h3 className="text-lg font-semibold text-foreground">
                         Found
                         {' '}
                         {extractedData.rows.length}
@@ -307,32 +307,30 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
 
                     <div className="max-h-96 overflow-auto">
                       <table className="w-full">
-                        <thead className="sticky top-0 bg-zinc-900">
+                        <thead className="sticky top-0 bg-secondary">
                           <tr>
                             {extractedData.columns.map(col => (
                               <th
                                 key={col.id}
-                                className="border-b border-zinc-800 px-3 py-2 text-left text-sm font-medium text-zinc-300"
+                                className="border-b border-border px-3 py-2 text-left text-sm font-medium text-muted-foreground"
                               >
                                 {col.name}
-                                <span className="ml-1 text-xs text-zinc-500">
+                                <span className="ml-1 text-xs text-muted-foreground/70">
                                   (
                                   {col.type}
                                   )
                                 </span>
                               </th>
                             ))}
-                            <th className="border-b border-zinc-800 px-3 py-2 text-right text-sm font-medium text-zinc-300">
+                            <th className="border-b border-border px-3 py-2 text-right text-sm font-medium text-muted-foreground">
                               Actions
                             </th>
                           </tr>
                         </thead>
                         <tbody>
                           {extractedData.rows.map((row, rowIndex) => (
-                            // eslint-disable-next-line react/no-array-index-key
-                            <tr key={`row-${rowIndex}`} className="border-b border-zinc-800/50">
+                            <tr key={`row-${rowIndex}`} className="border-b border-border/50">
                               {extractedData.columns.map(col => (
-                                // eslint-disable-next-line react/no-array-index-key
                                 <td key={`cell-${rowIndex}-${col.id}`} className="px-3 py-2">
                                   <input
                                     type={col.type === 'number' ? 'number' : 'text'}
@@ -343,14 +341,14 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
                                         col.id,
                                         col.type === 'number' ? Number(e.target.value) : e.target.value,
                                       )}
-                                    className="w-full rounded border border-zinc-700 bg-zinc-800 px-2 py-1 text-sm text-white"
+                                    className="w-full rounded border border-input bg-background px-2 py-1 text-sm text-foreground focus:ring-1 focus:ring-ring focus:outline-none"
                                   />
                                 </td>
                               ))}
                               <td className="px-3 py-2 text-right">
                                 <button
                                   onClick={() => handleRemoveRow(rowIndex)}
-                                  className="rounded p-1 text-red-400 hover:bg-red-500/10"
+                                  className="rounded p-1 text-red-500 hover:bg-red-500/10 dark:text-red-400"
                                 >
                                   <X className="h-4 w-4" />
                                 </button>
@@ -363,7 +361,7 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
 
                     {/* Sheet Name Input */}
                     <div className="mt-6">
-                      <label htmlFor="sheetNameInput" className="mb-2 block text-sm font-medium text-zinc-300">
+                      <label htmlFor="sheetNameInput" className="mb-2 block text-sm font-medium text-muted-foreground">
                         Sheet Name
                       </label>
                       <input
@@ -372,14 +370,14 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
                         value={sheetName}
                         onChange={e => setSheetName(e.target.value)}
                         placeholder="Enter sheet name..."
-                        className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-white placeholder-zinc-500 focus:border-red-500 focus:ring-1 focus:ring-red-500 focus:outline-none"
+                        className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-foreground placeholder-muted-foreground focus:border-red-500 focus:ring-1 focus:ring-red-500 focus:outline-none"
                       />
                     </div>
 
                     <div className="mt-4 flex gap-3">
                       <button
                         onClick={onClose}
-                        className="flex-1 rounded-lg border border-zinc-700 bg-zinc-800 px-6 py-3 font-medium text-zinc-300 transition-all hover:bg-zinc-700"
+                        className="flex-1 rounded-lg border border-border bg-secondary px-6 py-3 font-medium text-secondary-foreground transition-all hover:bg-secondary/80"
                       >
                         Cancel
                       </button>

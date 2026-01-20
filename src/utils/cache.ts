@@ -32,12 +32,11 @@ export const CACHE_HEADERS = {
   },
 
   /**
-   * Short cache (Disabled)
+   * Short cache - 30 seconds for frequently changing data
+   * Reduces DB load while keeping data reasonably fresh
    */
   SHORT: {
-    'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-    'Pragma': 'no-cache',
-    'Expires': '0',
+    'Cache-Control': 'private, s-maxage=30, stale-while-revalidate=60',
   },
 
   /**

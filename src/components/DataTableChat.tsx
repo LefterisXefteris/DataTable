@@ -1,6 +1,6 @@
 'use client';
 
-import { ImageIcon, Loader2, Send, Sparkles, X } from 'lucide-react';
+import { Bot, ImageIcon, Loader2, Send, Sparkles, X } from 'lucide-react';
 import NextImage from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 
@@ -13,6 +13,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { cn } from '@/lib/utils';
 
 type Message = {
   id: string;
@@ -257,44 +258,44 @@ export const DataTableChat = ({
     <Sheet open={isOpen} onOpenChange={handleOpenChange}>
       <SheetContent
         side="right"
-        className="flex w-full flex-col border-l border-white/5 bg-zinc-900/80 p-0 text-white shadow-2xl backdrop-blur-md transition-all duration-500 sm:max-w-md"
+        className="flex w-full flex-col border-l border-border bg-background/95 p-0 text-foreground shadow-2xl backdrop-blur-md transition-all duration-500 sm:max-w-md"
       >
-        <SheetHeader className="border-b border-white/5 bg-white/5 px-6 py-4 backdrop-blur-xl">
+        <SheetHeader className="border-b border-border bg-accent/20 px-6 py-4 backdrop-blur-xl">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-indigo-500 to-purple-600 shadow-lg shadow-purple-500/20">
               <Sparkles className="h-5 w-5 text-white" />
             </div>
             <div className="text-left">
-              <SheetTitle className="text-base font-bold text-white">AI Assistant</SheetTitle>
-              <SheetDescription className="text-xs font-medium text-zinc-400">
+              <SheetTitle className="text-base font-bold text-foreground">AI Assistant</SheetTitle>
+              <SheetDescription className="text-xs font-medium text-muted-foreground">
                 Helping you manage
                 {' '}
-                <span className="text-zinc-300">{activeSheetName}</span>
+                <span className="font-medium text-foreground/90">{activeSheetName}</span>
               </SheetDescription>
             </div>
           </div>
         </SheetHeader>
 
         {/* Messages */}
-        <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
+        <div className="scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent flex-1 space-y-6 overflow-y-auto px-6 py-6">
           {messages.map((message) => {
             const isUser = message.role === 'user';
             return (
               <div
                 key={message.id}
-                className={`flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
+                className={`flex gap-3 duration-300 animate-in fade-in slide-in-from-bottom-2 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
               >
                 {/* Avatar */}
                 <Avatar className={`h-8 w-8 shadow-sm ${isUser ? 'order-1' : ''}`}>
                   {isUser
                     ? (
-                        <AvatarFallback className="bg-linear-to-br from-blue-500 to-cyan-500 text-[10px] font-bold text-white">
+                        <AvatarFallback className="bg-linear-to-br from-blue-500 to-cyan-500 text-[10px] font-bold text-white uppercase">
                           ME
                         </AvatarFallback>
                       )
                     : (
-                        <AvatarFallback className="border border-white/10 bg-zinc-800 text-white">
-                          <Sparkles className="h-4 w-4 text-purple-400" />
+                        <AvatarFallback className="border border-border bg-card text-foreground">
+                          <Bot className="h-4 w-4 text-purple-500" />
                         </AvatarFallback>
                       )}
                 </Avatar>
@@ -306,11 +307,12 @@ export const DataTableChat = ({
                   }`}
                 >
                   <div
-                    className={`rounded-2xl px-4 py-3 shadow-md backdrop-blur-sm ${
+                    className={cn(
+                      'rounded-2xl px-4 py-3 shadow-md backdrop-blur-sm transition-all',
                       isUser
-                        ? 'rounded-tr-sm bg-linear-to-br from-blue-600 to-indigo-600 text-white'
-                        : 'rounded-tl-sm border border-white/5 bg-zinc-800/60 text-zinc-100'
-                    }`}
+                        ? 'rounded-tr-sm bg-linear-to-br from-blue-600 to-indigo-600 text-white shadow-blue-500/10'
+                        : 'rounded-tl-sm border border-border bg-card text-foreground shadow-sm',
+                    )}
                   >
                     {message.images && message.images.length > 0 && (
                       <div className="mb-3 overflow-hidden rounded-lg">
@@ -324,11 +326,11 @@ export const DataTableChat = ({
                         />
                       </div>
                     )}
-                    <div className="prose prose-invert prose-sm max-w-none text-sm leading-relaxed whitespace-pre-wrap">
+                    <div className="prose prose-sm max-w-none text-sm leading-relaxed whitespace-pre-wrap">
                       {message.content}
                     </div>
                   </div>
-                  <span className="px-1 text-[10px] font-medium text-zinc-500 opacity-70">
+                  <span className="px-1 text-[10px] font-medium text-muted-foreground opacity-70">
                     {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
@@ -337,16 +339,16 @@ export const DataTableChat = ({
           })}
 
           {isLoading && (
-            <div className="flex gap-3">
+            <div className="flex gap-3 duration-300 animate-in fade-in slide-in-from-bottom-2">
               <Avatar className="h-8 w-8 shadow-sm">
-                <AvatarFallback className="border border-white/10 bg-zinc-800 text-white">
-                  <Sparkles className="h-4 w-4 text-purple-400" />
+                <AvatarFallback className="border border-border bg-card text-foreground">
+                  <Bot className="h-4 w-4 text-purple-500" />
                 </AvatarFallback>
               </Avatar>
-              <div className="rounded-2xl rounded-tl-sm border border-white/5 bg-zinc-800/60 px-4 py-3 shadow-md backdrop-blur-sm">
+              <div className="rounded-2xl rounded-tl-sm border border-border bg-card px-4 py-3 shadow-md backdrop-blur-sm">
                 <div className="flex items-center gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin text-purple-400" />
-                  <span className="text-sm font-medium text-zinc-400">Thinking...</span>
+                  <Loader2 className="h-4 w-4 animate-spin text-purple-500" />
+                  <span className="animate-pulse text-sm font-medium text-muted-foreground">Thinking...</span>
                 </div>
               </div>
             </div>
@@ -357,11 +359,11 @@ export const DataTableChat = ({
         {/* Input Area */}
         <div className="relative z-10 p-4 pt-2">
           {/* Glass floating container */}
-          <div className="rounded-xl border border-white/10 bg-zinc-900/80 p-2 shadow-2xl ring-1 ring-white/5 backdrop-blur-xl">
+          <div className="rounded-xl border border-border bg-card/80 p-2 shadow-2xl ring-1 ring-white/5 backdrop-blur-xl transition-all duration-300 hover:shadow-purple-500/5 hover:ring-purple-500/10 dark:bg-zinc-900/80">
 
             {/* Image Preview */}
             {selectedImage && (
-              <div className="group relative mx-2 mb-2 inline-block overflow-hidden rounded-lg border border-white/10 shadow-lg">
+              <div className="group relative mx-2 mb-2 inline-block overflow-hidden rounded-lg border border-border shadow-lg duration-200 animate-in zoom-in-95">
                 <NextImage
                   src={selectedImage}
                   alt="Preview"
@@ -392,7 +394,7 @@ export const DataTableChat = ({
                 variant="ghost"
                 size="icon"
                 onClick={() => fileInputRef.current?.click()}
-                className="h-10 w-10 rounded-lg text-zinc-400 transition-all hover:scale-105 hover:bg-white/10 hover:text-white active:scale-95"
+                className="h-10 w-10 rounded-lg text-muted-foreground transition-all hover:scale-105 hover:bg-muted hover:text-foreground active:scale-95"
                 disabled={isLoading}
               >
                 <ImageIcon className="h-5 w-5" />
@@ -405,7 +407,7 @@ export const DataTableChat = ({
                 onChange={e => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Ask me to analyze data or create a sheet..."
-                className="max-h-32 min-h-[40px] flex-1 resize-none bg-transparent py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none"
+                className="max-h-32 min-h-[40px] flex-1 resize-none bg-transparent py-2.5 text-sm text-foreground placeholder-muted-foreground focus:outline-none"
                 rows={1}
                 disabled={isLoading}
               />
@@ -414,11 +416,12 @@ export const DataTableChat = ({
               <Button
                 onClick={handleSend}
                 disabled={(!input.trim() && !selectedImage) || isLoading}
-                className={`h-10 w-10 rounded-lg shadow-lg transition-all duration-200 ${
+                className={cn(
+                  'h-10 w-10 rounded-lg shadow-lg transition-all duration-200',
                   (!input.trim() && !selectedImage) || isLoading
-                    ? 'bg-zinc-800 text-zinc-500'
-                    : 'bg-linear-to-br from-indigo-500 to-purple-600 text-white hover:scale-105 hover:shadow-purple-500/25 active:scale-95'
-                }`}
+                    ? 'bg-muted text-muted-foreground'
+                    : 'bg-linear-to-br from-indigo-500 to-purple-600 text-white hover:scale-105 hover:shadow-purple-500/25 active:scale-95',
+                )}
                 size="icon"
               >
                 {isLoading
@@ -431,7 +434,7 @@ export const DataTableChat = ({
               </Button>
             </div>
           </div>
-          <p className="mt-3 text-center text-[10px] font-medium text-zinc-600">
+          <p className="mt-3 text-center text-[10px] font-medium text-muted-foreground/70">
             AI can make mistakes. Please check important info.
           </p>
         </div>

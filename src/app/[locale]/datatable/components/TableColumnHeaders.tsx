@@ -35,27 +35,27 @@ export const TableColumnHeaders = ({ columns, onAddColumn }: TableColumnHeadersP
         <col className="w-32" />
         {/* Actions column */}
       </colgroup>
-      <thead className="sticky top-0 z-20 bg-zinc-900/95 backdrop-blur-sm">
-        <tr className="border-b border-zinc-800">
+      <thead className="sticky top-0 z-20 bg-muted/95 backdrop-blur-sm">
+        <tr className="border-b border-border">
           {(Array.isArray(columns) ? columns : []).map(column => (
-            <th key={column.id} className="border-r border-zinc-800/30 bg-zinc-900 px-6 py-3 text-left">
+            <th key={column.id} className="border-r border-border/30 bg-muted/50 px-6 py-3 text-left">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-medium tracking-wide text-zinc-400">{column.name}</span>
+                <span className="text-[11px] font-medium tracking-wide text-muted-foreground">{column.name}</span>
                 {column.locked && (
-                  <span className="text-[10px] font-normal text-zinc-600" title="Read-only for existing items">
+                  <span className="text-[10px] font-normal text-muted-foreground/70" title="Read-only for existing items">
                     (locked)
                   </span>
                 )}
               </div>
             </th>
           ))}
-          <th className="bg-zinc-900 px-6 py-3 text-left">
+          <th className="bg-muted/50 px-6 py-3 text-left">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium tracking-wide text-zinc-400">Actions</span>
+              <span className="text-[11px] font-medium tracking-wide text-muted-foreground">Actions</span>
               {onAddColumn && (
                 <button
                   onClick={onAddColumn}
-                  className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300"
+                  className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                   title="Add Column"
                 >
                   <Plus className="h-3.5 w-3.5" />

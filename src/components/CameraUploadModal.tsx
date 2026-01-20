@@ -103,23 +103,23 @@ export function CameraUploadModal({ onClose, onSuccess }: CameraUploadModalProps
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="relative w-full max-w-lg rounded-lg border border-zinc-800 bg-zinc-900 p-6 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
+      <div className="relative w-full max-w-lg rounded-lg border border-border bg-card p-6 shadow-xl">
         {/* Close button */}
         <button
           onClick={onClose}
           disabled={isProcessing}
-          className="absolute top-4 right-4 text-zinc-400 hover:text-white disabled:opacity-50"
+          className="absolute top-4 right-4 text-muted-foreground hover:text-foreground disabled:opacity-50"
         >
           <X className="h-5 w-5" />
         </button>
 
         {/* Header */}
         <div className="mb-6">
-          <h2 className="text-2xl font-semibold text-white">
+          <h2 className="text-2xl font-semibold text-foreground">
             Create Sheet from Image
           </h2>
-          <p className="mt-2 text-sm text-zinc-400">
+          <p className="mt-2 text-sm text-muted-foreground">
             Take a photo or upload an image of business data (inventory, menu, contacts, etc.)
           </p>
         </div>
@@ -134,7 +134,7 @@ export function CameraUploadModal({ onClose, onSuccess }: CameraUploadModalProps
                   alt="Preview"
                   width={500}
                   height={300}
-                  className="w-full rounded-lg border border-zinc-700 object-contain"
+                  className="w-full rounded-lg border border-border object-contain"
                 />
               </div>
             )
@@ -145,20 +145,20 @@ export function CameraUploadModal({ onClose, onSuccess }: CameraUploadModalProps
                 <button
                   onClick={handleCameraClick}
                   disabled={isProcessing}
-                  className="flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-zinc-700 bg-zinc-800/50 p-8 transition-colors hover:border-blue-500 hover:bg-zinc-800 disabled:opacity-50"
+                  className="flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-border bg-muted/50 p-8 transition-colors hover:border-blue-500 hover:bg-muted disabled:opacity-50"
                 >
                   <Camera className="h-12 w-12 text-blue-500" />
-                  <span className="text-sm font-medium text-white">Take Photo</span>
+                  <span className="text-sm font-medium text-foreground">Take Photo</span>
                 </button>
 
                 {/* Upload button */}
                 <button
                   onClick={handleUploadClick}
                   disabled={isProcessing}
-                  className="flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-zinc-700 bg-zinc-800/50 p-8 transition-colors hover:border-green-500 hover:bg-zinc-800 disabled:opacity-50"
+                  className="flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-border bg-muted/50 p-8 transition-colors hover:border-green-500 hover:bg-muted disabled:opacity-50"
                 >
                   <Upload className="h-12 w-12 text-green-500" />
-                  <span className="text-sm font-medium text-white">Upload Image</span>
+                  <span className="text-sm font-medium text-foreground">Upload Image</span>
                 </button>
               </div>
             )}
@@ -196,10 +196,10 @@ export function CameraUploadModal({ onClose, onSuccess }: CameraUploadModalProps
             <div className="flex items-center gap-3">
               <Loader2 className="h-5 w-5 animate-spin text-blue-500" />
               <div>
-                <p className="text-sm font-medium text-blue-400">
+                <p className="text-sm font-medium text-blue-500">
                   Processing image with AI...
                 </p>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-muted-foreground">
                   Extracting business data. This may take a few seconds.
                 </p>
               </div>
@@ -210,24 +210,24 @@ export function CameraUploadModal({ onClose, onSuccess }: CameraUploadModalProps
         {/* Error message */}
         {error && (
           <div className="mb-4 rounded-lg border border-red-500/50 bg-red-500/10 p-4">
-            <p className="text-sm font-medium text-red-400">Error</p>
-            <p className="mt-1 text-sm text-zinc-300">{error}</p>
+            <p className="text-sm font-medium text-red-500 dark:text-red-400">Error</p>
+            <p className="mt-1 text-sm text-muted-foreground">{error}</p>
           </div>
         )}
 
         {/* Info */}
-        <div className="rounded-lg border border-zinc-700 bg-zinc-800/50 p-4">
-          <p className="text-xs font-medium text-zinc-300">
+        <div className="rounded-lg border border-border bg-muted/50 p-4">
+          <p className="text-xs font-medium text-foreground">
             ✨ What images work best:
           </p>
-          <ul className="mt-2 space-y-1 text-xs text-zinc-400">
+          <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
             <li>• Inventory lists or stock sheets</li>
             <li>• Menu items or price lists</li>
             <li>• Contact or employee rosters</li>
             <li>• Product catalogs</li>
             <li>• Any table or list of business data</li>
           </ul>
-          <p className="mt-3 text-xs text-zinc-500">
+          <p className="mt-3 text-xs text-muted-foreground/80">
             💡 Tip: Make sure the text is clear and readable. Max 5MB, JPEG/PNG/WebP only.
           </p>
         </div>

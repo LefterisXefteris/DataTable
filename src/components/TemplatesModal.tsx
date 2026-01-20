@@ -50,20 +50,20 @@ type TemplatesModalProps = {
 
 export function TemplatesModal({ onClose, onSelectTemplate }: TemplatesModalProps) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-      <div className="relative flex h-auto max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
+      <div className="relative flex h-auto max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-xl">
         {/* Header */}
-        <div className="shrink-0 border-b border-zinc-800 bg-zinc-900/95 p-6">
+        <div className="shrink-0 border-b border-border bg-muted/20 p-6">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-2xl font-semibold text-white">Templates</h2>
-              <p className="mt-1 text-sm text-zinc-400">
+              <h2 className="text-2xl font-semibold text-foreground">Templates</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
                 Start with a pre-built template to save time.
               </p>
             </div>
             <button
               onClick={onClose}
-              className="text-zinc-400 hover:text-white"
+              className="text-muted-foreground hover:text-foreground"
             >
               <X className="h-5 w-5" />
             </button>
@@ -77,16 +77,16 @@ export function TemplatesModal({ onClose, onSelectTemplate }: TemplatesModalProp
               <button
                 key={template.id}
                 onClick={() => onSelectTemplate(template.id)}
-                className="flex flex-col items-start gap-2 rounded-lg border border-zinc-800 bg-zinc-800/30 p-4 text-left transition-all hover:border-blue-500 hover:bg-zinc-800"
+                className="flex flex-col items-start gap-2 rounded-lg border border-border bg-card p-4 text-left transition-all hover:border-blue-500 hover:bg-muted/50"
               >
                 <div className="flex w-full items-center justify-between">
-                  <div className="rounded-md bg-blue-500/20 p-2 text-blue-400">
+                  <div className="rounded-md bg-blue-500/20 p-2 text-blue-500 dark:text-blue-400">
                     <FileSpreadsheet className="h-5 w-5" />
                   </div>
                 </div>
                 <div>
-                  <h3 className="font-medium text-zinc-200">{template.name}</h3>
-                  <p className="mt-1 text-sm text-zinc-400">{template.description}</p>
+                  <h3 className="font-medium text-foreground">{template.name}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{template.description}</p>
                 </div>
               </button>
             ))}
@@ -94,7 +94,7 @@ export function TemplatesModal({ onClose, onSelectTemplate }: TemplatesModalProp
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 border-t border-zinc-800 bg-zinc-900/95 p-6">
+        <div className="shrink-0 border-t border-border bg-muted/20 p-6">
           <div className="flex justify-end gap-3">
             <Button variant="outline" onClick={onClose}>
               Cancel

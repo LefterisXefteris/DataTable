@@ -1,5 +1,5 @@
-import { Database } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import Image from 'next/image';
 import Link from 'next/link';
 
 import { DashboardNav } from '@/components/DashboardNav';
@@ -18,22 +18,18 @@ export default async function DashboardLayout(props: {
   return (
     <div className="flex h-screen flex-col">
       {/* Top Navigation Bar */}
-      <header className="border-b border-zinc-800 bg-zinc-900 px-4 py-3 shadow-md md:px-6">
+      <header className="border-b border-border bg-background px-4 py-3 shadow-md md:px-6">
         <div className="flex items-center justify-between">
           {/* Logo */}
           <Link href="/dashboard/" className="mr-6 flex items-center gap-2 transition-opacity hover:opacity-80">
-            <div className="relative">
-              <Database className="h-7 w-7 text-red-500" strokeWidth={2.5} />
-              <div className="absolute inset-0 animate-pulse bg-red-500/20 blur-md" />
-            </div>
-            <div className="flex flex-col">
-              <span className="bg-linear-to-r from-red-500 via-red-400 to-orange-400 bg-clip-text text-xl font-bold tracking-tight text-transparent">
-                DataTable
-              </span>
-              <span className="text-[0.6rem] font-medium tracking-wider text-zinc-500">
-                SMART SHEETS
-              </span>
-            </div>
+            <Image
+              src="/logo.png"
+              alt="DataTable"
+              width={140}
+              height={40}
+              className="h-10 w-auto object-contain"
+              priority
+            />
           </Link>
 
           {/* Navigation */}

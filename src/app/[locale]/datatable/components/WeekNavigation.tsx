@@ -28,13 +28,13 @@ export const WeekNavigation = ({
   onNextWeek,
 }: WeekNavigationProps) => {
   return (
-    <div className="border-t border-zinc-800/50 bg-zinc-900/95 px-4 py-2 backdrop-blur-sm">
+    <div className="border-t border-border/50 bg-background/95 px-4 py-2 backdrop-blur-sm">
       <div className="flex items-center justify-between">
         {/* Previous week button */}
         <button
           onClick={onPreviousWeek}
           disabled={isLoading}
-          className="flex items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-800/50 px-3 py-1.5 text-xs font-medium text-zinc-300 transition-all hover:bg-zinc-800 hover:text-white disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-md border border-border bg-muted/20 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-all hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
           aria-label="Go to previous week"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
@@ -42,15 +42,15 @@ export const WeekNavigation = ({
         </button>
 
         {/* Current week display */}
-        <div className="flex items-center gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-1.5">
-          <Calendar className="h-3.5 w-3.5 text-red-500" />
-          <span className="text-xs font-semibold text-white">
+        <div className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-1.5">
+          <Calendar className="h-3.5 w-3.5 text-destructive" />
+          <span className="text-xs font-semibold text-foreground">
             {formattedWeekRange}
             {isCurrentWeek && (
-              <span className="ml-1.5 text-xs text-red-400">(Current)</span>
+              <span className="ml-1.5 text-xs text-destructive">(Current)</span>
             )}
           </span>
-          <span className="rounded-full bg-red-500/20 px-1.5 py-0.5 text-xs font-medium text-red-400">
+          <span className="rounded-full bg-destructive/20 px-1.5 py-0.5 text-xs font-medium text-destructive">
             {shiftCount}
           </span>
         </div>

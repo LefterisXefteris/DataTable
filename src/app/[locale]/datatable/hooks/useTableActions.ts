@@ -1,5 +1,5 @@
 import type { ColumnDefinition, EditableRow, EditingCell } from '../types';
-import { useTransition } from 'react';
+import { useCallback, useTransition } from 'react';
 import {
   batchUpdateRows,
   createRow,
@@ -37,12 +37,12 @@ export const useTableActions = ({
   const [isPending, startTransition] = useTransition();
 
   // Stop editing a cell
-  const stopEditing = () => {
+  const stopEditing = useCallback(() => {
     setEditingCell(null);
-  };
+  }, [setEditingCell]);
 
   // Handle cell value change
-  const handleCellChange = (rowId: number, column: string, value: string | number) => {
+  const handleCellChange = useCallback((rowId: number, column: string, value: string | number) => {
     setRows(prevRows =>
       prevRows.map((row) => {
         if (row.id === rowId) {
@@ -52,16 +52,16 @@ export const useTableActions = ({
       }),
     );
     markAsChanged();
-  };
+  }, [setRows, markAsChanged]);
 
   // Start editing a cell
-  const startEditing = (rowId: number, column: string) => {
+  const startEditing = useCallback((rowId: number, column: string) => {
     // Modified to allow editing of itemName even if not new
     setEditingCell({ rowId, column });
-  };
+  }, [setEditingCell]);
 
   // Add a new row
-  const handleAddRow = () => {
+  const handleAddRow = useCallback(() => {
     const newRow: EditableRow = {
       id: Date.now(),
       isNew: true,
@@ -74,29 +74,29 @@ export const useTableActions = ({
         // The Type definition (EditableRow) supports strings for input fields
         newRow[col.id] = '';
 
-        // Explicitly set dates to null if needed, but '' usually works for inputs too
+        // Set date columns to current date by default (ISO format for inputs)
         if (col.type === 'date') {
-          newRow[col.id] = null;
+          newRow[col.id] = new Date().toISOString().split('T')[0];
         }
       });
     }
 
     setRows(prev => [...prev, newRow]);
     markAsChanged();
-  };
+  }, [columns, setRows, markAsChanged]);
 
   // Delete a row
-  const handleDeleteRow = (rowId: number) => {
-    const row = rows.find(r => r.id === rowId);
-    if (row?.isNew) {
-      setRows(prev => prev.filter(r => r.id !== rowId));
-    } else {
-      setRows(prev =>
-        prev.map(r => (r.id === rowId ? { ...r, isDeleted: true } as EditableRow : r)),
-      );
-    }
+  const handleDeleteRow = useCallback((rowId: number) => {
+    setRows((prev) => {
+      const row = prev.find(r => r.id === rowId);
+      if (row?.isNew) {
+        return prev.filter(r => r.id !== rowId);
+      } else {
+        return prev.map(r => (r.id === rowId ? { ...r, isDeleted: true } as EditableRow : r));
+      }
+    });
     markAsChanged();
-  };
+  }, [setRows, markAsChanged]);
 
   // Save all changes
   const handleSave = () => {

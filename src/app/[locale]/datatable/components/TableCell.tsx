@@ -1,5 +1,5 @@
 import type { ColumnDefinition, EditableRow } from '../types';
-import { useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 
 type TableCellProps = {
   row: EditableRow;
@@ -10,7 +10,7 @@ type TableCellProps = {
   onStopEditing: () => void;
 };
 
-export const TableCell = ({
+export const TableCell = React.memo(({
   row,
   column,
   isEditing,
@@ -29,7 +29,7 @@ export const TableCell = ({
 
   if (row.isDeleted) {
     return (
-      <td className="border-r border-b border-zinc-800/30 bg-zinc-800/20 px-6 py-2.5 text-zinc-500 line-through">
+      <td className="border-r border-b border-border/30 bg-muted/20 px-6 py-2.5 text-muted-foreground line-through">
         <span className="text-[13px]">{String(value || '')}</span>
       </td>
     );
@@ -38,7 +38,7 @@ export const TableCell = ({
   if (isEditing) {
     if (column.type === 'number') {
       return (
-        <td className="border-r border-b border-zinc-800/30 bg-blue-500/5 px-6 py-2.5">
+        <td className="border-r border-b border-border/30 bg-accent/10 px-6 py-2.5">
           <input
             ref={inputRef as React.RefObject<HTMLInputElement>}
             type="number"
@@ -51,7 +51,7 @@ export const TableCell = ({
                 onStopEditing();
               }
             }}
-            className="w-full max-w-full border-0 bg-transparent px-0 py-0 text-[13px] text-white focus:ring-0 focus:outline-none"
+            className="w-full max-w-full border-0 bg-transparent px-0 py-0 text-[13px] text-foreground focus:ring-0 focus:outline-none"
           />
         </td>
       );
@@ -71,7 +71,7 @@ export const TableCell = ({
                 onStopEditing();
               }
             }}
-            className="w-full max-w-full border-0 bg-transparent px-0 py-0 text-[13px] text-white focus:ring-0 focus:outline-none"
+            className="w-full max-w-full border-0 bg-transparent px-0 py-0 text-[13px] text-foreground focus:ring-0 focus:outline-none"
           />
         </td>
       );
@@ -90,14 +90,14 @@ export const TableCell = ({
                 onStopEditing();
               }
             }}
-            className="w-full max-w-full cursor-pointer border-0 bg-transparent px-0 py-0 text-[13px] text-white focus:ring-0 focus:outline-none"
+            className="w-full max-w-full cursor-pointer border-0 bg-transparent px-0 py-0 text-[13px] text-foreground focus:ring-0 focus:outline-none"
           >
-            <option value="" className="bg-zinc-900">
+            <option value="" className="bg-background">
               Select
               {column.name.toLowerCase()}
             </option>
             {column.options?.map(option => (
-              <option key={option} value={option} className="bg-zinc-900">{option}</option>
+              <option key={option} value={option} className="bg-background">{option}</option>
             ))}
           </select>
         </td>
@@ -118,7 +118,7 @@ export const TableCell = ({
               onStopEditing();
             }
           }}
-          className="w-full max-w-full border-0 bg-transparent px-0 py-0 text-[13px] text-white focus:ring-0 focus:outline-none"
+          className="w-full max-w-full border-0 bg-transparent px-0 py-0 text-[13px] text-foreground focus:ring-0 focus:outline-none"
         />
       </td>
     );
@@ -130,10 +130,10 @@ export const TableCell = ({
 
   return (
     <td
-      className={`border-r border-b border-zinc-800/30 px-6 py-2.5 text-[13px] text-zinc-200 ${
+      className={`border-r border-b border-border/30 px-6 py-2.5 text-[13px] text-foreground ${
         isColumnReadOnly
-          ? 'cursor-not-allowed bg-zinc-900/50'
-          : 'group cursor-cell transition-colors hover:bg-zinc-800/40'
+          ? 'cursor-not-allowed bg-muted/50'
+          : 'group cursor-cell transition-colors hover:bg-accent/40'
       }`}
       onClick={() => !isColumnReadOnly && onStartEditing(row.id, column.id)}
       onDoubleClick={() => !isColumnReadOnly && onStartEditing(row.id, column.id)}
@@ -141,7 +141,7 @@ export const TableCell = ({
     >
       <div className="flex items-center gap-2">
         {isColumnReadOnly && (
-          <svg className="h-3 w-3 shrink-0 text-zinc-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="h-3 w-3 shrink-0 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
           </svg>
         )}
@@ -154,8 +154,8 @@ export const TableCell = ({
                   : 'text-rose-400 transition-all group-hover:text-rose-300 group-hover:drop-shadow-[0_0_8px_rgba(251,113,133,0.5)]'
               }`
               : isColumnReadOnly
-                ? 'text-zinc-500'
-                : 'transition-colors group-hover:text-white'
+                ? 'text-muted-foreground'
+                : 'transition-colors group-hover:text-foreground'
           }`}
           style={
             isLockedColumn && !isColumnReadOnly
@@ -167,10 +167,10 @@ export const TableCell = ({
           {value !== null && value !== undefined && String(value) !== ''
             ? String(value)
             : (
-                <span className="text-zinc-600 italic">—</span>
+                <span className="text-muted-foreground/70 italic">—</span>
               )}
         </span>
       </div>
     </td>
   );
-};
+});

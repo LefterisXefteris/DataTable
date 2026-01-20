@@ -2,14 +2,9 @@
 
 import type { ColumnDefinition, EditableRow, TableRow } from './datatable/types';
 import type { PaginationSettings } from './datatable/utils/pagination';
+
+import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import * as XLSX from 'xlsx';
-import { ColumnManagerModal } from '@/components/ColumnManagerModal';
-import { DataTableChat } from '@/components/DataTableChat';
-import { DeleteConfirmationModal } from '@/components/DeleteConfirmationModal';
-import { FlexibleImageUploadModal } from '@/components/FlexibleImageUploadModal';
-import { SendEmailModal } from '@/components/SendEmailModal';
-import { TemplatesModal } from '@/components/TemplatesModal';
 import { useModal } from '@/hooks/useModal';
 import { createEmptyRow, DEFAULT_COLUMNS, migrateRowData } from '@/lib/sheets/columnManager';
 import { TableBody, TableColumnHeaders, TableHeader } from './datatable/components';
@@ -18,6 +13,14 @@ import { useTableActions, useTableState } from './datatable/hooks';
 import { DEFAULT_PAGINATION, filterRowsByDateRange, getDateRange, paginateRows } from './datatable/utils/pagination';
 
 export { type TableRow } from './datatable/types';
+
+const ColumnManagerModal = dynamic(() => import('@/components/ColumnManagerModal').then(mod => mod.ColumnManagerModal));
+const DataTableChat = dynamic(() => import('@/components/DataTableChat').then(mod => mod.DataTableChat));
+const DeleteConfirmationModal = dynamic(() => import('@/components/DeleteConfirmationModal').then(mod => mod.DeleteConfirmationModal));
+const FlexibleImageUploadModal = dynamic(() => import('@/components/FlexibleImageUploadModal').then(mod => mod.FlexibleImageUploadModal));
+const SendEmailModal = dynamic(() => import('@/components/SendEmailModal').then(mod => mod.SendEmailModal));
+const TemplatesModal = dynamic(() => import('@/components/TemplatesModal').then(mod => mod.TemplatesModal));
+const WhatsAppModal = dynamic(() => import('@/components/WhatsAppModal').then(mod => mod.WhatsAppModal));
 
 type Sheet = {
   id: number | string; // Allow both number (DB IDs) and string (core sheet IDs)
@@ -38,16 +41,63 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
   const [editingSheetId, setEditingSheetId] = useState<number | string | null>(null);
   const [editingSheetName, setEditingSheetName] = useState('');
   const [sheetToDelete, setSheetToDelete] = useState<Sheet | null>(null);
+  const [draggedSheetId, setDraggedSheetId] = useState<number | string | null>(null);
 
   const [showImageUploadModal, setShowImageUploadModal] = useState(false);
   const [showChatSidebar, setShowChatSidebar] = useState(false);
   const [showEmailModal, setShowEmailModal] = useState(false);
+  const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
   const [showTemplatesModal, setShowTemplatesModal] = useState(false);
   const [paginationDate, setPaginationDate] = useState<Date>(() => new Date()); // For date-based pagination
   const columnManagerModal = useModal();
   const renameInputRef = useRef<HTMLInputElement>(null);
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const previousRowCountRef = useRef(0);
+
+  // Initialize with sheets and restore sheet order from localStorage
+  useEffect(() => {
+    const savedOrder = localStorage.getItem('sheetOrder');
+    if (savedOrder) {
+      try {
+        const orderIds = JSON.parse(savedOrder) as number[];
+
+        setSheets((prevSheets) => {
+          const sheetMap = new Map(prevSheets.map(s => [s.id, s]));
+          const orderedSheets = orderIds
+            .filter(id => sheetMap.has(id))
+            .map(id => sheetMap.get(id)!);
+          // Add any new sheets that weren't in the saved order
+          const remainingSheets = prevSheets.filter(s => !orderIds.includes(Number(s.id)));
+          return [...orderedSheets, ...remainingSheets];
+        });
+      } catch {
+        // Ignore parse errors
+      }
+    }
+  }, []);
+
+  // Persist activeSheetId to localStorage
+  useEffect(() => {
+    if (activeSheetId) {
+      localStorage.setItem('activeSheetId', String(activeSheetId));
+    }
+  }, [activeSheetId]);
+
+  // Restore activeSheetId from localStorage on mount
+  useEffect(() => {
+    const savedActiveSheet = localStorage.getItem('activeSheetId');
+    if (savedActiveSheet && sheets.length > 0) {
+      const savedId = Number(savedActiveSheet);
+      if (sheets.some(s => s.id === savedId)) {
+        setActiveSheetId(savedId);
+      } else {
+        setActiveSheetId(sheets[0]?.id || '');
+      }
+    } else if (sheets.length > 0 && !activeSheetId) {
+      setActiveSheetId(sheets[0]?.id || '');
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sheets.length]);
 
   useEffect(() => {
     if (editingSheetId !== null && renameInputRef.current) {
@@ -57,15 +107,44 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
 
   const activeSheet = sheets.find(s => s.id === activeSheetId) || sheets[0];
 
-  // Apply pagination to sheet data (memoized to prevent infinite loops)
-  // Note: Must be called before early return to follow Rules of Hooks
+  // Pagination settings (needed before early return for Rules of Hooks)
   const paginationSettings = activeSheet?.pagination || DEFAULT_PAGINATION;
-  const paginatedData = useMemo(() => {
-    if (!activeSheet) {
+
+  const handleSaveSuccess = (savedRows: EditableRow[]) => {
+    setSheets(prevSheets =>
+      prevSheets.map(sheet =>
+        sheet.id === activeSheetId
+          ? { ...sheet, data: savedRows }
+          : sheet,
+      ),
+    );
+  };
+
+  // CRITICAL: Use FULL sheet data for state management to prevent data loss
+  const state = useTableState(activeSheet?.data || [], activeSheetId);
+  const actions = useTableActions({
+    rows: state.rows,
+    setRows: state.setRows,
+    editingCell: state.editingCell,
+    setEditingCell: state.setEditingCell,
+    setHasChanges: state.setHasChanges,
+    setError: state.setError,
+    setSuccess: state.setSuccess,
+    markAsChanged: state.markAsChanged,
+    sheetType: activeSheet?.sheetType || 'custom',
+    columns: activeSheet?.columns || [],
+    sheetId: activeSheet?.sheetType === 'custom' ? activeSheet.id : undefined,
+    onSave: handleSaveSuccess,
+  });
+
+  // Apply pagination/filtering to state.rows for DISPLAY ONLY
+  // This does NOT affect the data saved - state.rows contains ALL data
+  const displayRows = useMemo(() => {
+    if (!activeSheet || !state.rows) {
       return [];
     }
 
-    let data = [...activeSheet.data];
+    let data = [...state.rows];
 
     // Apply date-based filtering if needed
     if (paginationSettings.type !== 'rows' && paginationSettings.type !== 'none') {
@@ -82,6 +161,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
     return data;
   }, [
     activeSheet,
+    state.rows,
     paginationSettings.type,
     paginationSettings.currentPage,
     paginationSettings.pageSize,
@@ -89,12 +169,14 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
     paginationDate,
   ]);
 
+  // Full sheet data for AI Chat (all data including current edits)
+  const fullSheetData = state.rows;
+
   // Auto-scroll to bottom when rows are added
   useEffect(() => {
     let timeoutId: NodeJS.Timeout;
-    if (paginatedData.length > previousRowCountRef.current) {
+    if (state.rows.length > previousRowCountRef.current) {
       if (tableContainerRef.current) {
-        // Use setTimeout to allow DOM to update first
         timeoutId = setTimeout(() => {
           if (tableContainerRef.current) {
             tableContainerRef.current.scrollTop = tableContainerRef.current.scrollHeight;
@@ -102,61 +184,9 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
         }, 0);
       }
     }
-    previousRowCountRef.current = paginatedData.length;
+    previousRowCountRef.current = state.rows.length;
     return () => clearTimeout(timeoutId);
-  }, [paginatedData.length]);
-
-  const handleSaveSuccess = (savedRows: EditableRow[]) => {
-    setSheets(prevSheets =>
-      prevSheets.map(sheet =>
-        sheet.id === activeSheetId
-          ? { ...sheet, data: savedRows }
-          : sheet,
-      ),
-    );
-  };
-
-  const state = useTableState(paginatedData, activeSheetId);
-  const actions = useTableActions({
-    rows: state.rows,
-    setRows: state.setRows,
-    editingCell: state.editingCell,
-    setEditingCell: state.setEditingCell,
-    setHasChanges: state.setHasChanges,
-    setError: state.setError,
-    setSuccess: state.setSuccess,
-    markAsChanged: state.markAsChanged,
-    sheetType: activeSheet?.sheetType || 'custom',
-    columns: activeSheet?.columns || [],
-    sheetId: activeSheet?.sheetType === 'custom' ? activeSheet.id : undefined,
-    onSave: handleSaveSuccess,
-  });
-
-  // Compute full data with current edits for AI Chat
-  const fullSheetData = useMemo(() => {
-    if (!activeSheet) {
-      return [];
-    }
-
-    // Start with all server data
-    const baseData = activeSheet.data || [];
-
-    // Create a map of current page rows for faster lookup
-    const currentPageRowsMap = new Map((state.rows || []).map(r => [r.id, r]));
-
-    // Merge: Update base rows with current page edits
-    const mergedData = baseData.map((row) => {
-      if (currentPageRowsMap.has(row.id)) {
-        return currentPageRowsMap.get(row.id)!;
-      }
-      return row;
-    });
-
-    // Add new rows that are ONLY in state.rows (e.g. newly added but not saved/merged to base yet)
-    const newRows = state.rows.filter(r => !baseData.some(br => br.id === r.id));
-
-    return [...mergedData, ...newRows];
-  }, [activeSheet, state.rows]);
+  }, [state.rows.length]);
 
   // Keyboard Shortcuts
   useEffect(() => {
@@ -549,10 +579,12 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
     }
   };
 
-  const handleExportToExcel = () => {
+  const handleExportToExcel = async () => {
     if (!activeSheet) {
       return;
     }
+
+    const XLSX = await import('xlsx');
 
     // Create a new workbook
     const wb = XLSX.utils.book_new();
@@ -588,15 +620,18 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
     XLSX.writeFile(wb, fileName);
   };
 
-  const handleSaveColumns = (newColumns: ColumnDefinition[]) => {
+  const handleSaveColumns = (newColumns: ColumnDefinition[], rowsToPreserve?: any[]) => {
     if (!activeSheet) {
       return;
     }
     // Update the sheet with new columns
     setSheets(prevSheets => prevSheets.map((sheet) => {
       if (sheet.id === activeSheetId) {
+        // Use rowsToPreserve if provided (from AI actions), otherwise migrate existing sheet.data
+        const sourceRows = rowsToPreserve || sheet.data;
+
         // Migrate existing data to match new column structure
-        const migratedData: TableRow[] = sheet.data.map((row) => {
+        const migratedData: TableRow[] = sourceRows.map((row) => {
           const migratedRow = migrateRowData(row, newColumns);
           return {
             ...migratedRow,
@@ -612,25 +647,30 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
       return sheet;
     }));
 
-    // For custom sheets, revert to IMMEDIATE save for columns to avoid data loss
+    // For custom sheets, save columns AND rows if rowsToPreserve was provided
     if (activeSheet.sheetType === 'custom') {
-      // Optimistic update done above, now save to DB
+      const savePayload: any = { columns: newColumns };
+
+      // If we have rows to preserve, include them in the save
+      if (rowsToPreserve) {
+        // Clean rows for API (remove internal properties)
+        const cleanedRows = rowsToPreserve
+          .filter(r => !r.isDeleted)
+          .map(({ id, isNew, isDeleted, ...rest }) => rest);
+        savePayload.rows = cleanedRows;
+      }
+
       fetch(`/api/custom-sheets/${activeSheet.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          columns: newColumns,
-        }),
+        body: JSON.stringify(savePayload),
       }).catch((err) => {
         console.error('Failed to save columns:', err);
-        // We could revert state here or show toast
       });
     }
 
     // Mark as changed (still useful for row syncing/UI state)
     state.setHasChanges(true);
-
-    // Columns updated
   };
 
   // Pagination handlers
@@ -645,6 +685,26 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
   };
   const handlePaginationDateChange = (newDate: Date) => {
     setPaginationDate(newDate);
+  };
+
+  // Handle sheet reordering via drag-and-drop
+  const handleReorderSheets = (draggedId: number | string, targetId: number | string) => {
+    setSheets((prevSheets) => {
+      const dragIndex = prevSheets.findIndex(s => s.id === draggedId);
+      const targetIndex = prevSheets.findIndex(s => s.id === targetId);
+      if (dragIndex === -1 || targetIndex === -1 || dragIndex === targetIndex) {
+        return prevSheets;
+      }
+      const newSheets = [...prevSheets];
+      const removed = newSheets.splice(dragIndex, 1)[0];
+      if (!removed) {
+        return prevSheets;
+      }
+      newSheets.splice(targetIndex, 0, removed);
+      // Persist new order to localStorage
+      localStorage.setItem('sheetOrder', JSON.stringify(newSheets.map(s => s.id)));
+      return newSheets;
+    });
   };
 
   // Guard: If no active sheet exists
@@ -673,167 +733,274 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
     .map(col => col.id);
 
   return (
-    <div key={activeSheetId} className="flex h-full w-full flex-col bg-zinc-950 text-white">
+    <div className="flex h-screen w-full flex-col overflow-hidden bg-background text-foreground">
+      <div key={activeSheetId} className="relative flex h-full w-full flex-col">
 
-      {showImageUploadModal && (
-        <FlexibleImageUploadModal
-          onClose={() => setShowImageUploadModal(false)}
-          onConfirm={handleImageUploadConfirm}
-          activeSheetName={activeSheet?.sheetType === 'custom' ? activeSheet.name : undefined}
-        />
-      )}
+        {showImageUploadModal && (
+          <FlexibleImageUploadModal
+            onClose={() => setShowImageUploadModal(false)}
+            onConfirm={handleImageUploadConfirm}
+            activeSheetName={activeSheet?.sheetType === 'custom' ? activeSheet.name : undefined}
+          />
+        )}
 
-      {showEmailModal && activeSheet && (
-        <SendEmailModal
-          isOpen={showEmailModal}
-          onCloseAction={() => setShowEmailModal(false)}
-          sheetName={activeSheet.name}
-          sheetData={state.rows} // Send configured rows
-          columns={activeSheet.columns}
-        />
-      )}
+        {showEmailModal && activeSheet && (
+          <SendEmailModal
+            isOpen={showEmailModal}
+            onCloseAction={() => setShowEmailModal(false)}
+            sheetName={activeSheet.name}
+            sheetData={state.rows} // Send configured rows
+            columns={activeSheet.columns}
+          />
+        )}
 
-      {sheetToDelete && (
-        <DeleteConfirmationModal
-          isOpen={!!sheetToDelete}
-          onClose={() => setSheetToDelete(null)}
-          onConfirm={() => executeDeleteSheet(sheetToDelete.id)}
-          sheetName={sheetToDelete.name}
-          rowCount={sheetToDelete.data.filter(r => !r.isDeleted).length}
-        />
-      )}
+        {showWhatsAppModal && activeSheet && (
+          <WhatsAppModal
+            isOpen={showWhatsAppModal}
+            onCloseAction={() => setShowWhatsAppModal(false)}
+            sheetName={activeSheet.name}
+            sheetData={state.rows}
+            columns={activeSheet.columns}
+          />
+        )}
 
-      {columnManagerModal.isOpen && (
-        <ColumnManagerModal
-          columns={activeSheet.columns}
-          onClose={columnManagerModal.close}
-          onSave={handleSaveColumns}
-        />
-      )}
+        {sheetToDelete && (
+          <DeleteConfirmationModal
+            isOpen={!!sheetToDelete}
+            onClose={() => setSheetToDelete(null)}
+            onConfirm={() => executeDeleteSheet(sheetToDelete.id)}
+            sheetName={sheetToDelete.name}
+            rowCount={sheetToDelete.data.filter(r => !r.isDeleted).length}
+          />
+        )}
 
-      <DataTableChat
-        isOpen={showChatSidebar}
-        onCloseAction={() => setShowChatSidebar(false)}
-        activeSheetName={activeSheet.name}
-        activeSheetType={activeSheet.sheetType}
-        activeSheetData={fullSheetData}
-        activeSheetColumns={activeSheet.columns}
-        activeSheetId={activeSheet.id}
-        onAction={(actionOrActions: any) => {
-          const actions = Array.isArray(actionOrActions) ? actionOrActions : [actionOrActions];
+        {columnManagerModal.isOpen && (
+          <ColumnManagerModal
+            columns={activeSheet.columns}
+            onClose={columnManagerModal.close}
+            onSave={handleSaveColumns}
+          />
+        )}
 
-          let currentColumns = [...(Array.isArray(activeSheet.columns) ? activeSheet.columns : [])];
-          let currentRows = [...state.rows];
-          let columnsChanged = false;
-          let rowsChanged = false;
+        <DataTableChat
+          isOpen={showChatSidebar}
+          onCloseAction={() => setShowChatSidebar(false)}
+          activeSheetName={activeSheet.name}
+          activeSheetType={activeSheet.sheetType}
+          activeSheetData={fullSheetData}
+          activeSheetColumns={activeSheet.columns}
+          activeSheetId={activeSheet.id}
+          onAction={(actionOrActions: any) => {
+            const actions = Array.isArray(actionOrActions) ? actionOrActions : [actionOrActions];
 
-          for (const action of actions) {
-            // --- Set Columns ---
-            if (action.type === 'set_columns') {
-              const { columns } = action.data;
-              if (columns && Array.isArray(columns)) {
-                const newColumns: ColumnDefinition[] = columns.map((col: any) => ({
-                  id: col.id || col.name.toLowerCase().replace(/[^a-z0-9]/g, ''),
-                  name: col.name,
-                  type: col.type || 'text',
-                  options: col.options,
-                }));
-                currentColumns = newColumns;
-                columnsChanged = true;
+            let currentColumns = [...(Array.isArray(activeSheet.columns) ? activeSheet.columns : [])];
+            let currentRows = [...state.rows];
+            let columnsChanged = false;
+            let rowsChanged = false;
 
-                // If columns change, we should probably reset rows or migrate them.
-                // For "set_columns" (transform), usually implies a fresh start or specific structure.
-                // Assuming migrate logic will happen in handleSaveColumns, but for local state
-                // we'll keep current rows unless explicit add_row follows?
-                // Actually, if set_columns is used, typically rows should be cleared or re-mapped.
-                // But for now let's keep them and let add_row append.
-                // To be safe, if set_columns is called, we might want to preserve IDs but migration logic is complex locally.
-                // Let's rely on handleSaveColumns to do the heavy lifting for existing rows,
-                // but for NEW rows added in this batch, we use the NEW columns.
-              }
-            }
+            for (const action of actions) {
+              // --- Set Columns ---
+              if (action.type === 'set_columns') {
+                const { columns } = action.data;
+                if (columns && Array.isArray(columns)) {
+                  const newColumns: ColumnDefinition[] = columns.map((col: any) => ({
+                    id: col.id || col.name.toLowerCase().replace(/[^a-z0-9]/g, ''),
+                    name: col.name,
+                    type: col.type || 'text',
+                    options: col.options,
+                  }));
+                  currentColumns = newColumns;
+                  columnsChanged = true;
 
-            // --- Add Row ---
-            if (action.type === 'add_row') {
-              const rawData = action.data || {};
-              const normalizedData: any = {};
-
-              // Normalize keys
-              Object.keys(rawData).forEach((key) => {
-                const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
-                normalizedData[normalizedKey] = rawData[key];
-              });
-
-              const newRow = {
-                id: Date.now() + Math.random(), // Ensure unique IDs in batch
-                isNew: true,
-                ...normalizedData,
-              } as any;
-
-              // Ensure all columns exist
-              currentColumns.forEach((col) => {
-                const colId = col.id;
-                if (newRow[colId] === undefined) {
-                  newRow[colId] = '';
+                  // If columns change, we should probably reset rows or migrate them.
+                  // For "set_columns" (transform), usually implies a fresh start or specific structure.
+                  // Assuming migrate logic will happen in handleSaveColumns, but for local state
+                  // we'll keep current rows unless explicit add_row follows?
+                  // Actually, if set_columns is used, typically rows should be cleared or re-mapped.
+                  // But for now let's keep them and let add_row append.
+                  // To be safe, if set_columns is called, we might want to preserve IDs but migration logic is complex locally.
+                  // Let's rely on handleSaveColumns to do the heavy lifting for existing rows,
+                  // but for NEW rows added in this batch, we use the NEW columns.
                 }
-              });
+              }
 
-              currentRows.push(newRow);
-              rowsChanged = true;
-            }
+              // --- Add Row ---
+              if (action.type === 'add_row') {
+                const rawData = action.data || {};
+                const normalizedData: any = {};
 
-            // --- Update Row ---
-            if (action.type === 'update_row') {
-              const { rowId, updates } = action.data;
-              if (rowId && updates) {
-                currentRows = currentRows.map(row => (
-                  row.id === rowId ? { ...row, ...updates } : row
-                ));
+                // Normalize keys
+                Object.keys(rawData).forEach((key) => {
+                  const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+                  normalizedData[normalizedKey] = rawData[key];
+                });
+
+                const newRow = {
+                  id: Date.now() + Math.random(), // Ensure unique IDs in batch
+                  isNew: true,
+                  ...normalizedData,
+                } as any;
+
+                // Ensure all columns exist and set defaults
+                currentColumns.forEach((col) => {
+                  const colId = col.id;
+                  if (newRow[colId] === undefined) {
+                    // Set date columns to current date by default
+                    if (col.type === 'date') {
+                      newRow[colId] = new Date().toISOString().split('T')[0];
+                    } else {
+                      newRow[colId] = '';
+                    }
+                  }
+                });
+
+                currentRows.push(newRow);
                 rowsChanged = true;
               }
-            }
 
-            // --- Bulk Update ---
-            if (action.type === 'bulk_update') {
-              const { updates, rowIds } = action.data;
-              if (updates) {
-                currentRows = currentRows.map((row) => {
-                  if (rowIds && Array.isArray(rowIds) && !rowIds.includes(row.id)) {
-                    return row;
+              // --- Update Row ---
+              if (action.type === 'update_row') {
+                const { rowId, updates } = action.data;
+                if (rowId && updates) {
+                  currentRows = currentRows.map(row => (
+                    row.id === rowId ? { ...row, ...updates } : row
+                  ));
+                  rowsChanged = true;
+                }
+              }
+
+              // --- Bulk Update ---
+              if (action.type === 'bulk_update') {
+                const { updates, rowIds } = action.data;
+                if (updates) {
+                  currentRows = currentRows.map((row) => {
+                    if (rowIds && Array.isArray(rowIds) && !rowIds.includes(row.id)) {
+                      return row;
+                    }
+                    if (row.isDeleted) {
+                      return row;
+                    }
+                    return { ...row, ...updates };
+                  });
+                  rowsChanged = true;
+                }
+              }
+
+              // --- Add Column ---
+              if (action.type === 'add_column') {
+                const { name, type } = action.data;
+                const newColId = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+                if (!currentColumns.some(c => c.id === newColId)) {
+                  currentColumns.push({
+                    id: newColId,
+                    name,
+                    type: type || 'text',
+                  });
+                  columnsChanged = true;
+                }
+              }
+
+              // --- Create Sheet ---
+              if (action.type === 'create_sheet') {
+                // Async creation - handle separately or fire and forget
+                (async () => {
+                  const sheetName = action.data?.name || 'New AI Sheet';
+                  if (sheetName.toLowerCase() === activeSheet.name.toLowerCase()) {
+                    return;
                   }
-                  if (row.isDeleted) {
-                    return row;
+                  const columns = action.data?.columns || DEFAULT_COLUMNS;
+                  try {
+                    const response = await fetch('/api/custom-sheets', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        sheetName,
+                        sheetType: 'custom',
+                        columns,
+                        rows: [],
+                        metadata: { source: 'ai_chat', createdAt: new Date().toISOString() },
+                      }),
+                    });
+                    if (response.ok) {
+                      const result = await response.json();
+                      const savedSheet = result.data;
+                      const sheetId = typeof savedSheet.id === 'string' ? Number.parseInt(savedSheet.id, 10) : savedSheet.id;
+
+                      const newSheet: Sheet = {
+                        id: sheetId,
+                        name: savedSheet.sheetName,
+                        data: [],
+                        columns: savedSheet.columns,
+                        sheetType: 'custom',
+                        isCore: false,
+                        pagination: DEFAULT_PAGINATION,
+                      };
+                      setSheets(prev => [...prev, newSheet]);
+                      setActiveSheetId(sheetId);
+                    }
+                  } catch (e) {
+                    console.error(e);
                   }
-                  return { ...row, ...updates };
-                });
-                rowsChanged = true;
+                })();
               }
             }
 
-            // --- Add Column ---
-            if (action.type === 'add_column') {
-              const { name, type } = action.data;
-              const newColId = name.toLowerCase().replace(/[^a-z0-9]/g, '');
-              if (!currentColumns.some(c => c.id === newColId)) {
-                currentColumns.push({
-                  id: newColId,
-                  name,
-                  type: type || 'text',
-                });
-                columnsChanged = true;
-              }
+            // Apply Batch Updates
+            if (columnsChanged) {
+              // Pass currentRows to preserve AI-modified data
+              handleSaveColumns(currentColumns, currentRows);
             }
 
-            // --- Create Sheet ---
-            if (action.type === 'create_sheet') {
-              // Async creation - handle separately or fire and forget
-              (async () => {
-                const sheetName = action.data?.name || 'New AI Sheet';
-                if (sheetName.toLowerCase() === activeSheet.name.toLowerCase()) {
+            if (rowsChanged) {
+              state.setRows(currentRows);
+              state.markAsChanged();
+
+              // If columns also changed, handleSaveColumns already updated sheets state with new rows
+              // If only rows changed, update sheets state to persist through any resets
+              if (!columnsChanged) {
+                setSheets(prev => prev.map((s) => {
+                  if (s.id === activeSheetId) {
+                    return { ...s, data: currentRows };
+                  }
+                  return s;
+                }));
+              }
+            }
+          }}
+        />
+
+        <TableHeader
+          hasChanges={state.hasChanges}
+          isPending={actions.isPending}
+          error={state.error}
+          success={state.success}
+          onSave={actions.handleSave}
+          onExport={handleExportToExcel}
+          onImageUpload={handleImageUpload}
+          onChatToggle={() => setShowChatSidebar(!showChatSidebar)}
+          onSendEmail={() => setShowEmailModal(true)}
+          onSendWhatsApp={() => setShowWhatsAppModal(true)}
+          onOpenTemplates={() => setShowTemplatesModal(true)}
+        />
+
+        {showTemplatesModal && (
+          <TemplatesModal
+            onClose={() => setShowTemplatesModal(false)}
+            onSelectTemplate={async (templateId) => {
+              setShowTemplatesModal(false);
+
+              if (templateId === 'project-tracker') {
+                const sheetName = 'Project Tracker';
+                const columns = DEFAULT_COLUMNS.projectTracker;
+
+                if (!columns) {
+                  // eslint-disable-next-line no-alert
+                  alert('Template configuration not found.');
                   return;
                 }
-                const columns = action.data?.columns || DEFAULT_COLUMNS;
+
                 try {
+                  // Save to database
                   const response = await fetch('/api/custom-sheets', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -841,502 +1008,424 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                       sheetName,
                       sheetType: 'custom',
                       columns,
-                      rows: [],
-                      metadata: { source: 'ai_chat', createdAt: new Date().toISOString() },
+                      rows: [
+                        {
+                          taskName: 'Set up project repository',
+                          assignee: 'Alex',
+                          status: 'Done',
+                          priority: 'High',
+                          dueDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+                        },
+                        {
+                          taskName: 'Design database schema',
+                          assignee: 'Sarah',
+                          status: 'In Progress',
+                          priority: 'High',
+                          dueDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+                        },
+                        {
+                          taskName: 'Build API endpoints',
+                          assignee: 'Mike',
+                          status: 'To Do',
+                          priority: 'Medium',
+                          dueDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+                        },
+                        {
+                          taskName: 'Write documentation',
+                          assignee: 'Alex',
+                          status: 'To Do',
+                          priority: 'Low',
+                          dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+                        },
+                      ],
+                      metadata: {
+                        source: 'template',
+                        templateId,
+                        createdAt: new Date().toISOString(),
+                      },
                     }),
                   });
-                  if (response.ok) {
-                    const result = await response.json();
-                    const savedSheet = result.data;
-                    const sheetId = typeof savedSheet.id === 'string' ? Number.parseInt(savedSheet.id, 10) : savedSheet.id;
 
-                    const newSheet: Sheet = {
-                      id: sheetId,
-                      name: savedSheet.sheetName,
-                      data: [],
-                      columns: savedSheet.columns,
-                      sheetType: 'custom',
-                      isCore: false,
-                      pagination: DEFAULT_PAGINATION,
-                    };
-                    setSheets(prev => [...prev, newSheet]);
-                    setActiveSheetId(sheetId);
+                  if (!response.ok) {
+                    throw new Error('Failed to create template sheet');
                   }
-                } catch (e) {
-                  console.error(e);
-                }
-              })();
-            }
-          }
 
-          // Apply Batch Updates
-          if (columnsChanged) {
-            handleSaveColumns(currentColumns);
-          }
+                  const result = await response.json();
+                  const savedSheet = result.data;
+                  const sheetId = typeof savedSheet.id === 'string' ? Number.parseInt(savedSheet.id, 10) : savedSheet.id;
 
-          if (rowsChanged) {
-            state.setRows(currentRows);
-            state.markAsChanged();
-
-            // If we changed columns AND rows, we need to ensure the saved sheet includes these new rows
-            // handleSaveColumns saves COLUMNS to DB.
-            // But if we have new rows, we should probably save them too immediately if in auto-save mode?
-            // Actually, state.markAsChanged() will trigger the auto-save interval.
-            // But if handleSaveColumns triggers a reload/reset of rows via prop change...
-            // UseTableState reset logic might wipe these rows if handleSaveColumns causes activeSheet to update.
-            // CRITICAL: We need to update the parent 'sheets' state with these new rows so they persist through the reset!
-
-            if (columnsChanged) {
-              // Manually update the sheet in 'sheets' state to include the new rows
-              // so that when activeSheet recomputes, it has the new rows, and useTableState init matches.
-              setSheets(prev => prev.map((s) => {
-                if (s.id === activeSheetId) {
-                  return { ...s, data: currentRows, columns: currentColumns };
-                }
-                return s;
-              }));
-            }
-          }
-        }}
-      />
-
-      <TableHeader
-        hasChanges={state.hasChanges}
-        isPending={actions.isPending}
-        error={state.error}
-        success={state.success}
-        onSave={actions.handleSave}
-        onExport={handleExportToExcel}
-        onImageUpload={handleImageUpload}
-        onChatToggle={() => setShowChatSidebar(!showChatSidebar)}
-        onSendEmail={() => setShowEmailModal(true)}
-        onOpenTemplates={() => setShowTemplatesModal(true)}
-      />
-
-      {showTemplatesModal && (
-        <TemplatesModal
-          onClose={() => setShowTemplatesModal(false)}
-          onSelectTemplate={async (templateId) => {
-            setShowTemplatesModal(false);
-
-            if (templateId === 'project-tracker') {
-              const sheetName = 'Project Tracker';
-              const columns = DEFAULT_COLUMNS.projectTracker;
-
-              if (!columns) {
-                // eslint-disable-next-line no-alert
-                alert('Template configuration not found.');
-                return;
-              }
-
-              try {
-                // Save to database
-                const response = await fetch('/api/custom-sheets', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    sheetName,
+                  const newSheet: Sheet = {
+                    id: sheetId,
+                    name: savedSheet.sheetName,
+                    data: [],
+                    columns: savedSheet.columns,
                     sheetType: 'custom',
-                    columns,
-                    rows: [
-                      {
-                        taskName: 'Set up project repository',
-                        assignee: 'Alex',
-                        status: 'Done',
-                        priority: 'High',
-                        dueDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-                      },
-                      {
-                        taskName: 'Design database schema',
-                        assignee: 'Sarah',
-                        status: 'In Progress',
-                        priority: 'High',
-                        dueDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-                      },
-                      {
-                        taskName: 'Build API endpoints',
-                        assignee: 'Mike',
-                        status: 'To Do',
-                        priority: 'Medium',
-                        dueDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-                      },
-                      {
-                        taskName: 'Write documentation',
-                        assignee: 'Alex',
-                        status: 'To Do',
-                        priority: 'Low',
-                        dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-                      },
-                    ],
-                    metadata: {
-                      source: 'template',
-                      templateId,
-                      createdAt: new Date().toISOString(),
-                    },
-                  }),
-                });
+                    isCore: false,
+                    pagination: DEFAULT_PAGINATION,
+                  };
 
-                if (!response.ok) {
-                  throw new Error('Failed to create template sheet');
+                  setSheets(prevSheets => [...prevSheets, newSheet]);
+                  setActiveSheetId(sheetId);
+
+                  // console.log('Project Tracker sheet created successfully!');
+                } catch (error) {
+                  console.error('Failed to create template sheet:', error);
+                  // eslint-disable-next-line no-alert
+                  alert('Failed to create template sheet. Please try again.');
+                }
+              } else if (templateId === 'staff-rota') {
+                const sheetName = 'Staff Rota';
+                const columns = DEFAULT_COLUMNS.staffRota;
+
+                if (!columns) {
+                  // eslint-disable-next-line no-alert
+                  alert('Template configuration not found.');
+                  return;
                 }
 
-                const result = await response.json();
-                const savedSheet = result.data;
-                const sheetId = typeof savedSheet.id === 'string' ? Number.parseInt(savedSheet.id, 10) : savedSheet.id;
+                try {
+                  // Save to database
+                  const response = await fetch('/api/custom-sheets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      sheetName,
+                      sheetType: 'custom',
+                      columns,
+                      rows: [
+                        {
+                          employeeName: 'Sarah Jenkins',
+                          role: 'Manager',
+                          monday: '09:00 - 17:00',
+                          tuesday: '09:00 - 17:00',
+                          wednesday: '09:00 - 17:00',
+                          thursday: '09:00 - 17:00',
+                          friday: '09:00 - 17:00',
+                          saturday: 'OFF',
+                          sunday: 'OFF',
+                        },
+                        {
+                          employeeName: 'Mike Ross',
+                          role: 'Chef',
+                          monday: '10:00 - 22:00',
+                          tuesday: '10:00 - 22:00',
+                          wednesday: 'OFF',
+                          thursday: 'OFF',
+                          friday: '10:00 - 22:00',
+                          saturday: '10:00 - 22:00',
+                          sunday: '10:00 - 22:00',
+                        },
+                        {
+                          employeeName: 'Emily Blunt',
+                          role: 'Waitress',
+                          monday: 'OFF',
+                          tuesday: 'OFF',
+                          wednesday: '12:00 - 20:00',
+                          thursday: '12:00 - 20:00',
+                          friday: '12:00 - 20:00',
+                          saturday: '16:00 - 00:00',
+                          sunday: '16:00 - 00:00',
+                        },
+                      ],
+                      metadata: {
+                        source: 'template',
+                        templateId,
+                        createdAt: new Date().toISOString(),
+                      },
+                    }),
+                  });
 
-                const newSheet: Sheet = {
-                  id: sheetId,
-                  name: savedSheet.sheetName,
-                  data: [],
-                  columns: savedSheet.columns,
-                  sheetType: 'custom',
-                  isCore: false,
-                  pagination: DEFAULT_PAGINATION,
-                };
+                  if (!response.ok) {
+                    throw new Error('Failed to create template sheet');
+                  }
 
-                setSheets(prevSheets => [...prevSheets, newSheet]);
-                setActiveSheetId(sheetId);
+                  const result = await response.json();
+                  const savedSheet = result.data;
+                  const sheetId = typeof savedSheet.id === 'string' ? Number.parseInt(savedSheet.id, 10) : savedSheet.id;
 
-                // console.log('Project Tracker sheet created successfully!');
-              } catch (error) {
-                console.error('Failed to create template sheet:', error);
-                // eslint-disable-next-line no-alert
-                alert('Failed to create template sheet. Please try again.');
-              }
-            } else if (templateId === 'staff-rota') {
-              const sheetName = 'Staff Rota';
-              const columns = DEFAULT_COLUMNS.staffRota;
-
-              if (!columns) {
-                // eslint-disable-next-line no-alert
-                alert('Template configuration not found.');
-                return;
-              }
-
-              try {
-                // Save to database
-                const response = await fetch('/api/custom-sheets', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    sheetName,
+                  const newSheet: Sheet = {
+                    id: sheetId,
+                    name: savedSheet.sheetName,
+                    data: [],
+                    columns: savedSheet.columns,
                     sheetType: 'custom',
-                    columns,
-                    rows: [
-                      {
-                        employeeName: 'Sarah Jenkins',
-                        role: 'Manager',
-                        monday: '09:00 - 17:00',
-                        tuesday: '09:00 - 17:00',
-                        wednesday: '09:00 - 17:00',
-                        thursday: '09:00 - 17:00',
-                        friday: '09:00 - 17:00',
-                        saturday: 'OFF',
-                        sunday: 'OFF',
-                      },
-                      {
-                        employeeName: 'Mike Ross',
-                        role: 'Chef',
-                        monday: '10:00 - 22:00',
-                        tuesday: '10:00 - 22:00',
-                        wednesday: 'OFF',
-                        thursday: 'OFF',
-                        friday: '10:00 - 22:00',
-                        saturday: '10:00 - 22:00',
-                        sunday: '10:00 - 22:00',
-                      },
-                      {
-                        employeeName: 'Emily Blunt',
-                        role: 'Waitress',
-                        monday: 'OFF',
-                        tuesday: 'OFF',
-                        wednesday: '12:00 - 20:00',
-                        thursday: '12:00 - 20:00',
-                        friday: '12:00 - 20:00',
-                        saturday: '16:00 - 00:00',
-                        sunday: '16:00 - 00:00',
-                      },
-                    ],
-                    metadata: {
-                      source: 'template',
-                      templateId,
-                      createdAt: new Date().toISOString(),
-                    },
-                  }),
-                });
+                    isCore: false,
+                    pagination: DEFAULT_PAGINATION,
+                  };
 
-                if (!response.ok) {
-                  throw new Error('Failed to create template sheet');
+                  setSheets(prevSheets => [...prevSheets, newSheet]);
+                  setActiveSheetId(sheetId);
+                } catch (error) {
+                  console.error('Failed to create template sheet:', error);
+                  // eslint-disable-next-line no-alert
+                  alert('Failed to create template sheet. Please try again.');
+                }
+              } else if (templateId === 'payroll') {
+                const sheetName = 'Payroll';
+                const columns = DEFAULT_COLUMNS.payroll;
+
+                if (!columns) {
+                  // eslint-disable-next-line no-alert
+                  alert('Template configuration not found.');
+                  return;
                 }
 
-                const result = await response.json();
-                const savedSheet = result.data;
-                const sheetId = typeof savedSheet.id === 'string' ? Number.parseInt(savedSheet.id, 10) : savedSheet.id;
+                // COLLABORATION LOGIC: Find Staff Rota
+                const rotaSheet = sheets.find(s => s.name === 'Staff Rota');
+                const payrollRows: Record<string, any>[] = [];
 
-                const newSheet: Sheet = {
-                  id: sheetId,
-                  name: savedSheet.sheetName,
-                  data: [],
-                  columns: savedSheet.columns,
-                  sheetType: 'custom',
-                  isCore: false,
-                  pagination: DEFAULT_PAGINATION,
-                };
+                if (rotaSheet) {
+                  // Parse shifts and calculate pay
+                  rotaSheet.data.filter(row => !row.isDeleted).forEach((staffRow) => {
+                    let totalHours = 0;
+                    const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
-                setSheets(prevSheets => [...prevSheets, newSheet]);
-                setActiveSheetId(sheetId);
-              } catch (error) {
-                console.error('Failed to create template sheet:', error);
-                // eslint-disable-next-line no-alert
-                alert('Failed to create template sheet. Please try again.');
-              }
-            } else if (templateId === 'payroll') {
-              const sheetName = 'Payroll';
-              const columns = DEFAULT_COLUMNS.payroll;
+                    days.forEach((day) => {
+                      const shift = String(staffRow[day] || '').toLowerCase(); // e.g. "09:00 - 17:00"
+                      if (shift && shift.includes('-')) {
+                        const [startStr, endStr] = shift.split('-').map(s => s.trim());
+                        if (startStr && endStr) {
+                          try {
+                            // Simple parse "HH:MM"
+                            const parseTime = (t: string) => {
+                              const parts = t.split(':').map(Number);
+                              const h = parts[0] ?? 0;
+                              const m = parts[1] ?? 0;
+                              return h + (m / 60);
+                            };
+                            const start = parseTime(startStr);
+                            let end = parseTime(endStr);
+                            // Handle crossing midnight (e.g. 16:00 - 00:00)
+                            if (end < start) {
+                              end += 24;
+                            }
 
-              if (!columns) {
-                // eslint-disable-next-line no-alert
-                alert('Template configuration not found.');
-                return;
-              }
-
-              // COLLABORATION LOGIC: Find Staff Rota
-              const rotaSheet = sheets.find(s => s.name === 'Staff Rota');
-              const payrollRows: Record<string, any>[] = [];
-
-              if (rotaSheet) {
-                // Parse shifts and calculate pay
-                rotaSheet.data.filter(row => !row.isDeleted).forEach((staffRow) => {
-                  let totalHours = 0;
-                  const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-
-                  days.forEach((day) => {
-                    const shift = String(staffRow[day] || '').toLowerCase(); // e.g. "09:00 - 17:00"
-                    if (shift && shift.includes('-')) {
-                      const [startStr, endStr] = shift.split('-').map(s => s.trim());
-                      if (startStr && endStr) {
-                        try {
-                          // Simple parse "HH:MM"
-                          const parseTime = (t: string) => {
-                            const parts = t.split(':').map(Number);
-                            const h = parts[0] ?? 0;
-                            const m = parts[1] ?? 0;
-                            return h + (m / 60);
-                          };
-                          const start = parseTime(startStr);
-                          let end = parseTime(endStr);
-                          // Handle crossing midnight (e.g. 16:00 - 00:00)
-                          if (end < start) {
-                            end += 24;
+                            const duration = end - start;
+                            if (duration > 0) {
+                              totalHours += duration;
+                            }
+                          } catch {
+                            console.warn('Failed to parse shift:', shift);
                           }
-
-                          const duration = end - start;
-                          if (duration > 0) {
-                            totalHours += duration;
-                          }
-                        } catch {
-                          console.warn('Failed to parse shift:', shift);
                         }
                       }
-                    }
-                  });
+                    });
 
-                  // Add to Payroll Rows
-                  // Helper to find ID for column name "Employee Name" -> "employeeName"
-                  // Actually, Rota uses "employeeName", Payroll uses "employeeName".
-                  // We should dynamically find IDs if possible, but hardcoded keys based on DEFAULT_COLUMNS is acceptable for this specific template integration.
+                    // Add to Payroll Rows
+                    // Helper to find ID for column name "Employee Name" -> "employeeName"
+                    // Actually, Rota uses "employeeName", Payroll uses "employeeName".
+                    // We should dynamically find IDs if possible, but hardcoded keys based on DEFAULT_COLUMNS is acceptable for this specific template integration.
+                    payrollRows.push({
+                      employeeName: staffRow.employeeName || 'Unknown',
+                      role: staffRow.role || 'Staff',
+                      totalHours: Math.round(totalHours * 100) / 100,
+                      hourlyRate: 15,
+                      totalPay: Math.round(totalHours * 15 * 100) / 100,
+                      status: 'Pending',
+                    });
+                  });
+                }
+
+                // Fallback if no data or no Rota
+                if (payrollRows.length === 0) {
                   payrollRows.push({
-                    employeeName: staffRow.employeeName || 'Unknown',
-                    role: staffRow.role || 'Staff',
-                    totalHours: Math.round(totalHours * 100) / 100,
+                    employeeName: 'Example Staff',
+                    role: 'Staff',
+                    totalHours: 0,
                     hourlyRate: 15,
-                    totalPay: Math.round(totalHours * 15 * 100) / 100,
+                    totalPay: 0,
                     status: 'Pending',
                   });
-                });
-              }
-
-              // Fallback if no data or no Rota
-              if (payrollRows.length === 0) {
-                payrollRows.push({
-                  employeeName: 'Example Staff',
-                  role: 'Staff',
-                  totalHours: 0,
-                  hourlyRate: 15,
-                  totalPay: 0,
-                  status: 'Pending',
-                });
-                if (!rotaSheet) {
-                  // eslint-disable-next-line no-alert
-                  alert('Tip: Create a "Staff Rota" sheet first to automatically calculate pay!');
-                }
-              }
-
-              try {
-                // Save to database
-                const response = await fetch('/api/custom-sheets', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    sheetName,
-                    sheetType: 'custom',
-                    columns,
-                    rows: payrollRows,
-                    metadata: {
-                      source: 'template',
-                      templateId,
-                      linkedSheet: rotaSheet ? rotaSheet.name : undefined,
-                      createdAt: new Date().toISOString(),
-                    },
-                  }),
-                });
-
-                if (!response.ok) {
-                  throw new Error('Failed to create template sheet');
-                }
-
-                const result = await response.json();
-                const savedSheet = result.data;
-                const sheetId = typeof savedSheet.id === 'string' ? Number.parseInt(savedSheet.id, 10) : savedSheet.id;
-
-                const newSheet: Sheet = {
-                  id: sheetId,
-                  name: savedSheet.sheetName,
-                  data: [],
-                  columns: savedSheet.columns,
-                  sheetType: 'custom',
-                  isCore: false,
-                  pagination: DEFAULT_PAGINATION,
-                };
-
-                setSheets(prevSheets => [...prevSheets, newSheet]);
-                setActiveSheetId(sheetId);
-              } catch (error) {
-                console.error('Failed to create template sheet:', error);
-                // eslint-disable-next-line no-alert
-                alert('Failed to create template sheet. Please try again.');
-              }
-            } else {
-              // eslint-disable-next-line no-alert
-              alert(`Selected template: ${templateId}. This template is not yet implemented.`);
-            }
-          }}
-        />
-      )}
-
-      <div className="flex h-[calc(100vh-90px)] flex-col md:h-[calc(100vh-70px)]">
-        {/* Sheet Tabs Container */}
-        <div className="border-b border-zinc-800 bg-zinc-900">
-          <div className="flex items-center gap-1 overflow-x-auto px-2 pt-1">
-            {sheets.map(sheet => (
-              <div
-                key={sheet.id}
-                className={`group flex items-center gap-2 border-b-2 px-3 py-2 text-sm transition-all outline-none ${
-                  activeSheetId === sheet.id
-                    ? 'border-blue-500 font-medium text-white'
-                    : 'border-transparent text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 focus:border-zinc-500'
-                }`}
-                role="button"
-                tabIndex={0}
-                onClick={() => setActiveSheetId(sheet.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    setActiveSheetId(sheet.id);
+                  if (!rotaSheet) {
+                    // eslint-disable-next-line no-alert
+                    alert('Tip: Create a "Staff Rota" sheet first to automatically calculate pay!');
                   }
-                }}
+                }
+
+                try {
+                  // Save to database
+                  const response = await fetch('/api/custom-sheets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      sheetName,
+                      sheetType: 'custom',
+                      columns,
+                      rows: payrollRows,
+                      metadata: {
+                        source: 'template',
+                        templateId,
+                        linkedSheet: rotaSheet ? rotaSheet.name : undefined,
+                        createdAt: new Date().toISOString(),
+                      },
+                    }),
+                  });
+
+                  if (!response.ok) {
+                    throw new Error('Failed to create template sheet');
+                  }
+
+                  const result = await response.json();
+                  const savedSheet = result.data;
+                  const sheetId = typeof savedSheet.id === 'string' ? Number.parseInt(savedSheet.id, 10) : savedSheet.id;
+
+                  const newSheet: Sheet = {
+                    id: sheetId,
+                    name: savedSheet.sheetName,
+                    data: [],
+                    columns: savedSheet.columns,
+                    sheetType: 'custom',
+                    isCore: false,
+                    pagination: DEFAULT_PAGINATION,
+                  };
+
+                  setSheets(prevSheets => [...prevSheets, newSheet]);
+                  setActiveSheetId(sheetId);
+                } catch (error) {
+                  console.error('Failed to create template sheet:', error);
+                  // eslint-disable-next-line no-alert
+                  alert('Failed to create template sheet. Please try again.');
+                }
+              } else {
+                // eslint-disable-next-line no-alert
+                alert(`Selected template: ${templateId}. This template is not yet implemented.`);
+              }
+            }}
+          />
+        )}
+
+        <div className="flex h-[calc(100vh-90px)] flex-col md:h-[calc(100vh-70px)]">
+          {/* Sheet Tabs Container */}
+          <div className="border-b border-border bg-muted/40">
+            <div className="flex items-center gap-1 overflow-x-auto px-2 pt-1">
+              {sheets.map(sheet => (
+                <div
+                  key={sheet.id}
+                  draggable
+                  onDragStart={() => setDraggedSheetId(sheet.id)}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.currentTarget.classList.add('bg-primary/20');
+                  }}
+                  onDragLeave={(e) => {
+                    e.currentTarget.classList.remove('bg-primary/20');
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.currentTarget.classList.remove('bg-primary/20');
+                    if (draggedSheetId && draggedSheetId !== sheet.id) {
+                      handleReorderSheets(draggedSheetId, sheet.id);
+                    }
+                    setDraggedSheetId(null);
+                  }}
+                  onDragEnd={() => setDraggedSheetId(null)}
+                  className={`group flex cursor-move items-center gap-2 border-b-2 px-3 py-2 text-sm transition-all outline-none ${
+                    activeSheetId === sheet.id
+                      ? 'border-primary font-medium text-foreground'
+                      : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground focus:border-ring'
+                  } ${draggedSheetId === sheet.id ? 'opacity-50' : ''}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setActiveSheetId(sheet.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      setActiveSheetId(sheet.id);
+                    }
+                  }}
+                >
+                  {editingSheetId === sheet.id
+                    ? (
+                        <input
+                          ref={renameInputRef}
+                          type="text"
+                          value={editingSheetName}
+                          onChange={e => setEditingSheetName(e.target.value)}
+                          onBlur={() => handleRenameSheet(sheet.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              handleRenameSheet(sheet.id);
+                            } else if (e.key === 'Escape') {
+                              handleCancelRename();
+                            }
+                          }}
+                          className="min-w-[100px] border-b border-primary bg-background text-sm focus:outline-none"
+                          // eslint-disable-next-line jsx-a11y/no-autofocus
+                          autoFocus
+                        />
+                      )
+                    : (
+                        <div
+                          onDoubleClick={() => handleStartRenameSheet(sheet.id, sheet.name)}
+                          className="flex items-center gap-2 select-none"
+                          title={sheet.isCore ? 'Core sheet' : 'Double-click to rename'}
+                        >
+                          {sheet.isCore && (
+                            <svg className="h-3 w-3 text-blue-500/70" fill="currentColor" viewBox="0 0 20 20">
+                              <path fillRule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                            </svg>
+                          )}
+                          <span>{sheet.name}</span>
+                        </div>
+                      )}
+                  {sheets.length > 1 && !sheet.isCore && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteSheet(sheet.id);
+                      }}
+                      className="rounded-sm p-0.5 text-zinc-500 opacity-0 transition-all group-hover:opacity-100 hover:text-red-400"
+                    >
+                      <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+              ))}
+              <button
+                onClick={handleAddSheet}
+                className="flex items-center justify-center rounded-sm p-2 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-white"
+                title="Add Sheet"
               >
-                {editingSheetId === sheet.id
-                  ? (
-                      <input
-                        ref={renameInputRef}
-                        type="text"
-                        value={editingSheetName}
-                        onChange={e => setEditingSheetName(e.target.value)}
-                        onBlur={() => handleRenameSheet(sheet.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            handleRenameSheet(sheet.id);
-                          } else if (e.key === 'Escape') {
-                            handleCancelRename();
-                          }
-                        }}
-                        className="min-w-[100px] border-b border-blue-500 bg-zinc-950 text-sm focus:outline-none"
-                        // eslint-disable-next-line jsx-a11y/no-autofocus
-                        autoFocus
-                      />
-                    )
-                  : (
-                      <div
-                        onDoubleClick={() => handleStartRenameSheet(sheet.id, sheet.name)}
-                        className="flex items-center gap-2 select-none"
-                        title={sheet.isCore ? 'Core sheet' : 'Double-click to rename'}
-                      >
-                        {sheet.isCore && (
-                          <svg className="h-3 w-3 text-blue-500/70" fill="currentColor" viewBox="0 0 20 20">
-                            <path fillRule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                          </svg>
-                        )}
-                        <span>{sheet.name}</span>
-                      </div>
-                    )}
-                {sheets.length > 1 && !sheet.isCore && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteSheet(sheet.id);
-                    }}
-                    className="rounded-sm p-0.5 text-zinc-500 opacity-0 transition-all group-hover:opacity-100 hover:text-red-400"
-                  >
-                    <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                )}
-              </div>
-            ))}
-            <button
-              onClick={handleAddSheet}
-              className="flex items-center justify-center rounded-sm p-2 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-white"
-              title="Add Sheet"
-            >
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
-            </button>
+                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                </svg>
+              </button>
+            </div>
           </div>
-        </div>
 
-        {/* Pagination Controls */}
-        <PaginationControls
-          settings={paginationSettings}
-          totalRows={activeSheet.data.length}
-          visibleRows={paginatedData.length}
-          onSettingsChange={handlePaginationSettingsChange}
-          currentDate={paginationDate}
-          onDateChange={handlePaginationDateChange}
-          dateColumns={dateColumns}
-        />
+          {/* Pagination Controls */}
+          <PaginationControls
+            settings={paginationSettings}
+            totalRows={activeSheet.data.length}
+            visibleRows={displayRows.length}
+            onSettingsChange={handlePaginationSettingsChange}
+            currentDate={paginationDate}
+            onDateChange={handlePaginationDateChange}
+            dateColumns={dateColumns}
+          />
 
-        {/* Spreadsheet Grid */}
-        <div ref={tableContainerRef} className="flex-1 overflow-auto bg-zinc-950">
-          <div className="min-h-full pb-32">
-            <table className="w-full table-fixed border-collapse">
-              <TableColumnHeaders
-                columns={activeSheet.columns}
-                onAddColumn={activeSheet.sheetType === 'custom' ? columnManagerModal.open : undefined}
-              />
-              <TableBody
-                rows={state.rows}
-                columns={activeSheet.columns}
-                editingCell={state.editingCell}
-                isPending={actions.isPending}
-                onCellChange={actions.handleCellChange}
-                onStartEditing={actions.startEditing}
-                onStopEditing={actions.stopEditing}
-                onDeleteRow={actions.handleDeleteRow}
-                onAddRow={actions.handleAddRow}
-              />
-            </table>
+          {/* Spreadsheet Grid */}
+          <div ref={tableContainerRef} className="flex-1 overflow-auto bg-zinc-950">
+            <div className="min-h-full pb-32">
+              <table className="w-full table-fixed border-collapse">
+                <TableColumnHeaders
+                  columns={activeSheet.columns}
+                  onAddColumn={activeSheet.sheetType === 'custom' ? columnManagerModal.open : undefined}
+                />
+                <TableBody
+                  rows={displayRows}
+                  columns={activeSheet.columns}
+                  editingCell={state.editingCell}
+                  isPending={actions.isPending}
+                  onCellChange={actions.handleCellChange}
+                  onStartEditing={actions.startEditing}
+                  onStopEditing={actions.stopEditing}
+                  onDeleteRow={actions.handleDeleteRow}
+                  onAddRow={actions.handleAddRow}
+                />
+              </table>
+            </div>
           </div>
         </div>
       </div>

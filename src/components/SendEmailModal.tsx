@@ -121,21 +121,21 @@ export function SendEmailModal({
   return (
     <DialogPrimitive.Root open={isOpen} onOpenChange={onCloseAction}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <DialogPrimitive.Content
           className={cn(
-            'fixed left-[50%] top-[50%] z-50 grid w-full max-w-md translate-x-[-50%] translate-y-[-50%] gap-4 border border-zinc-800 bg-zinc-950 p-6 shadow-xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-xl',
+            'fixed left-[50%] top-[50%] z-50 grid w-full max-w-md translate-x-[-50%] translate-y-[-50%] gap-4 border border-border bg-background p-6 shadow-xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-xl',
           )}
         >
           <div className="flex flex-col gap-1 text-center sm:text-left">
-            <DialogPrimitive.Title className="flex items-center gap-2 text-lg leading-none font-semibold text-white">
+            <DialogPrimitive.Title className="flex items-center gap-2 text-lg leading-none font-semibold text-foreground">
               <Mail className="h-5 w-5 text-blue-500" />
               Send Rota via Email
             </DialogPrimitive.Title>
-            <DialogPrimitive.Description className="text-sm text-zinc-400">
+            <DialogPrimitive.Description className="text-sm text-muted-foreground">
               Send a copy of
               {' '}
-              <span className="font-medium text-zinc-200">{sheetName}</span>
+              <span className="font-medium text-foreground">{sheetName}</span>
               .
             </DialogPrimitive.Description>
           </div>
@@ -144,7 +144,7 @@ export function SendEmailModal({
 
             {/* Input Area */}
             <div className="flex flex-col gap-2">
-              <label htmlFor="email" className="text-sm font-medium text-zinc-300">
+              <label htmlFor="email" className="text-sm font-medium text-muted-foreground">
                 Add Recipient (Max 5)
               </label>
               <div className="flex gap-2">
@@ -161,14 +161,14 @@ export function SendEmailModal({
                     }
                   }}
                   disabled={recipients.length >= 5}
-                  className="flex-1 rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none disabled:opacity-50"
+                  className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder-muted-foreground focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none disabled:opacity-50"
                   // autoFocus removed for accessibility
                 />
                 <Button
                   onClick={traverseAndAddEmail}
                   disabled={!currentEmail || recipients.length >= 5}
                   size="sm"
-                  className="bg-zinc-800 text-white hover:bg-zinc-700"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   <Plus className="h-4 w-4" />
                 </Button>
@@ -179,9 +179,9 @@ export function SendEmailModal({
             {recipients.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {recipients.map(r => (
-                  <div key={r} className="flex items-center gap-1.5 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs text-blue-200">
+                  <div key={r} className="flex items-center gap-1.5 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs text-blue-600 dark:text-blue-200">
                     <span>{r}</span>
-                    <button onClick={() => removeRecipient(r)} className="ml-1 rounded-full p-0.5 hover:bg-blue-500/20 hover:text-white">
+                    <button onClick={() => removeRecipient(r)} className="ml-1 rounded-full p-0.5 hover:bg-blue-500/20 hover:text-foreground">
                       <X className="h-3 w-3" />
                     </button>
                   </div>
@@ -192,7 +192,7 @@ export function SendEmailModal({
             {/* Saved Recipients */}
             {savedRecipients.length > 0 && (
               <div className="mt-2">
-                <p className="mb-2 text-xs font-semibold tracking-wider text-zinc-500 uppercase">Saved Recipients</p>
+                <p className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Saved Recipients</p>
                 <div className="flex flex-wrap gap-2">
                   {savedRecipients.map(r => (
                     <button
@@ -203,7 +203,7 @@ export function SendEmailModal({
                         }
                       }}
                       disabled={recipients.includes(r) || recipients.length >= 5}
-                      className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-md border border-border bg-secondary px-2 py-1 text-xs text-secondary-foreground hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {r}
                     </button>
@@ -214,7 +214,7 @@ export function SendEmailModal({
                         localStorage.removeItem('dataTable_savedRecipients');
                         setSavedRecipients([]);
                       }}
-                      className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-xs text-zinc-600 hover:text-red-400"
+                      className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-red-400"
                       title="Clear saved"
                     >
                       <Trash2 className="h-3 w-3" />
@@ -224,7 +224,7 @@ export function SendEmailModal({
               </div>
             )}
 
-            <div className="text-xs text-zinc-500">
+            <div className="text-xs text-muted-foreground">
               {recipients.length}
               /5 recipients selected
             </div>
@@ -236,7 +236,7 @@ export function SendEmailModal({
               variant="ghost"
               size="sm"
               onClick={onCloseAction}
-              className="h-9 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+              className="h-9 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             >
               Cancel
             </Button>
@@ -262,7 +262,7 @@ export function SendEmailModal({
             </Button>
           </div>
 
-          <DialogPrimitive.Close className="absolute top-4 right-4 rounded-sm opacity-70 ring-offset-zinc-950 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-zinc-500 focus:outline-none disabled:pointer-events-none data-[state=open]:bg-zinc-800 data-[state=open]:text-zinc-400">
+          <DialogPrimitive.Close className="absolute top-4 right-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:outline-none disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
             <X className="h-4 w-4" />
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>

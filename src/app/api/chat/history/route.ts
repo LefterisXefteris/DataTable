@@ -3,6 +3,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { db } from '@/libs/DB';
 import { chatMessages } from '@/models/Schema';
+import { CACHE_HEADERS } from '@/utils/cache';
 import { error, success } from '@/utils/errorHandler';
 
 // GET: Fetch chat history for a specific sheet
@@ -37,7 +38,9 @@ export async function GET(req: Request) {
       )
       .orderBy(asc(chatMessages.createdAt));
 
-    return NextResponse.json(success(messages));
+    return NextResponse.json(success(messages), {
+      headers: CACHE_HEADERS.SHORT,
+    });
   } catch (err: any) {
     console.error('Error fetching chat history:', err);
     return NextResponse.json(
