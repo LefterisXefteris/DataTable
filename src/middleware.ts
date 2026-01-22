@@ -1,6 +1,23 @@
-import { clerkMiddleware } from '@clerk/nextjs/server';
+import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
+import createMiddleware from 'next-intl/middleware';
 
-export default clerkMiddleware();
+const intlMiddleware = createMiddleware({
+  locales: ['en', 'fr'],
+  defaultLocale: 'en',
+});
+
+const isProtectedRoute = createRouteMatcher(['/dashboard(.*)', '/forum(.*)']);
+
+export default clerkMiddleware(async (auth, req) => {
+  if (isProtectedRoute(req)) {
+    const authObj = await auth();
+    if (!authObj.userId) {
+      return authObj.redirectToSignIn();
+    }
+  }
+
+  return intlMiddleware(req);
+});
 
 export const config = {
   matcher: [
