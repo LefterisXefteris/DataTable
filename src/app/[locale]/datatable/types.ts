@@ -23,7 +23,7 @@
  * - phone: Phone number input
  * - url: URL input with validation
  */
-export type ColumnType = 'text' | 'number' | 'date' | 'dropdown' | 'checkbox' | 'email' | 'phone' | 'url';
+export type ColumnType = 'text' | 'number' | 'date' | 'dropdown' | 'checkbox' | 'email' | 'phone' | 'url' | 'relation';
 
 /**
  * Column definition - describes a single column in a sheet
@@ -36,15 +36,8 @@ export type ColumnType = 'text' | 'number' | 'date' | 'dropdown' | 'checkbox' | 
  * @property options - For 'dropdown' type only - array of selectable values
  * @property defaultValue - Value to use for new rows
  * @property width - Column width in pixels (default: auto)
- *
- * @example
- * {
- *   id: 'quantity',
- *   name: 'Quantity',
- *   type: 'number',
- *   width: 120,
- *   defaultValue: 0
- * }
+ * @property targetSheetId - For 'relation' type: ID of the sheet to link to
+ * @property displayColumnId - For 'relation' type: ID of the column to display
  */
 export type ColumnDefinition = {
   id: string;
@@ -55,6 +48,8 @@ export type ColumnDefinition = {
   options?: string[];
   defaultValue?: any;
   width?: number;
+  targetSheetId?: string | number;
+  displayColumnId?: string;
 };
 
 // ============================================================================
@@ -77,7 +72,7 @@ export type ColumnDefinition = {
  * }
  */
 export type TableRow = {
-  id: number;
+  id: string | number;
 } & Record<string, string | number | null | boolean | undefined>;
 
 /**
@@ -108,7 +103,7 @@ export type EditableRow = TableRow & {
  * null // No cell is being edited
  */
 export type EditingCell = {
-  rowId: number;
+  rowId: string | number;
   column: string;
 } | null;
 
@@ -145,7 +140,7 @@ export type SheetType = 'inventory' | 'custom';
  * }
  */
 export type Sheet = {
-  id: number;
+  id: string | number;
   name: string;
   data: TableRow[];
   columns: ColumnDefinition[];

@@ -12,16 +12,16 @@ import type { Sheet } from '../types';
 
 type SheetTabsProps = {
   sheets: Sheet[];
-  activeSheetId: number;
-  editingSheetId: number | null;
+  activeSheetId: string | number;
+  editingSheetId: string | number | null;
   editingSheetName: string;
   renameInputRef: React.RefObject<HTMLInputElement>;
-  onSheetSelect: (sheetId: number) => void;
-  onStartRename: (sheetId: number, currentName: string) => void;
+  onSheetSelect: (sheetId: string | number) => void;
+  onStartRename: (sheetId: string | number, currentName: string) => void;
   onRenameChange: (newName: string) => void;
-  onRenameSubmit: (sheetId: number) => void;
+  onRenameSubmit: (sheetId: string | number) => void;
   onRenameCancel: () => void;
-  onDeleteSheet: (sheetId: number) => void;
+  onDeleteSheet: (sheetId: string | number) => void;
   onAddSheet: () => void;
 };
 

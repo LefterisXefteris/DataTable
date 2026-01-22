@@ -165,3 +165,37 @@ export const chatMessages = pgTable('ChatMessages', {
   // Index for ordering messages by time
   index('ChatMessages_createdAt_idx').on(table.createdAt),
 ]);
+
+/**
+ * Teams Table
+ * For team subscriptions - allows multiple users to collaborate
+ *
+ * Security: ownerId must match the user who created/owns the team
+ */
+export const teams = pgTable('Teams', {
+  id: serial().primaryKey().notNull(),
+  name: varchar({ length: 255 }).notNull(),
+  ownerId: varchar('ownerId', { length: 255 }).notNull(), // Team creator/owner
+  maxMembers: serial('maxMembers').notNull(), // Max team members (default 5 for Teams plan)
+  createdAt: timestamp('createdAt').defaultNow().notNull(),
+  updatedAt: timestamp('updatedAt').defaultNow().notNull(),
+}, table => [
+  index('Teams_ownerId_idx').on(table.ownerId),
+]);
+
+/**
+ * TeamMembers Table
+ * Links users to teams with their role
+ *
+ * Roles: 'owner' | 'admin' | 'member'
+ */
+export const teamMembers = pgTable('TeamMembers', {
+  id: serial().primaryKey().notNull(),
+  teamId: serial('teamId').notNull(), // References teams.id
+  userId: varchar('userId', { length: 255 }).notNull(),
+  role: varchar({ length: 50 }).notNull().default('member'), // 'owner' | 'admin' | 'member'
+  joinedAt: timestamp('joinedAt').defaultNow().notNull(),
+}, table => [
+  index('TeamMembers_teamId_idx').on(table.teamId),
+  index('TeamMembers_userId_idx').on(table.userId),
+]);

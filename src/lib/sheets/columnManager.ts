@@ -135,6 +135,20 @@ export const DEFAULT_COLUMNS: Record<string, ColumnDefinition[]> = {
     }),
     createColumn('Due Date', 'date'),
   ],
+
+  crm: [
+    createColumn('Contact Name', 'text', { required: true, locked: true }),
+    createColumn('Email', 'email'),
+    createColumn('Phone', 'phone'),
+    createColumn('Company', 'text'),
+    createColumn('Deal Value', 'number'),
+    createColumn('Status', 'dropdown', {
+      options: ['Lead', 'Contacted', 'Qualified', 'Proposal', 'Won', 'Lost'],
+      defaultValue: 'Lead',
+    }),
+    createColumn('Last Contact', 'date'),
+    createColumn('Notes', 'text'),
+  ],
 };
 
 /**

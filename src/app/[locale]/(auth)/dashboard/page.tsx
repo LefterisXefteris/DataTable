@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import { auth } from '@clerk/nextjs/server';
 
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, inArray } from 'drizzle-orm';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 
 import { db } from '@/libs/DB';
-import { customSheets } from '@/models/Schema';
+import { customSheets, teamMembers } from '@/models/Schema';
 import { SpreadSheet } from '../../DataTableUI';
 
 // Enable caching for this route - revalidate every 5 minutes
@@ -37,15 +37,46 @@ export default async function Dashboard() {
     redirect('/sign-in');
   }
 
-  // Fetch sheets server-side
-  const userSheets = await db
-    .select()
-    .from(customSheets)
-    .where(eq(customSheets.userId, userId))
-    .orderBy(desc(customSheets.createdAt));
+  // Fetch user's sheets and team sheets in parallel
+  const [userSheets, teamMembership] = await Promise.all([
+    db
+      .select()
+      .from(customSheets)
+      .where(eq(customSheets.userId, userId))
+      .orderBy(desc(customSheets.createdAt)),
+    db
+      .select()
+      .from(teamMembers)
+      .where(eq(teamMembers.userId, userId))
+      .limit(1),
+  ]);
 
-  // Transform for UI
-  const initialSheets = userSheets.map((dbSheet: any) => {
+  let teamSheets: typeof userSheets = [];
+
+  // If user is in a team, fetch team sheets
+  if (teamMembership[0]) {
+    const allMembers = await db
+      .select()
+      .from(teamMembers)
+      .where(eq(teamMembers.teamId, teamMembership[0].teamId));
+
+    const teamMemberIds = allMembers
+      .map(m => m.userId)
+      .filter(id => id !== userId); // Exclude current user (already fetched)
+
+    if (teamMemberIds.length > 0) {
+      teamSheets = await db
+        .select()
+        .from(customSheets)
+        .where(inArray(customSheets.userId, teamMemberIds))
+        .orderBy(desc(customSheets.createdAt));
+    }
+  }
+
+  // Combine and transform for UI
+  const allSheets = [...userSheets, ...teamSheets];
+
+  const initialSheets = allSheets.map((dbSheet: any) => {
     const displayRows = (dbSheet.rows || []).map((row: Record<string, any>, index: number) => ({
       id: -(Date.now() + index), // Simple negative ID generation for display
       isNew: false,

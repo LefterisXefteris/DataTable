@@ -10,6 +10,7 @@
 
 'use client';
 
+import type { Sheet } from '@/app/[locale]/datatable/types';
 import type { ColumnDefinition } from '@/models/DynamicSheetSchema';
 import { GripVertical, Lock, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
@@ -19,9 +20,10 @@ type ColumnManagerModalProps = {
   columns: ColumnDefinition[];
   onClose: () => void;
   onSave: (columns: ColumnDefinition[]) => void;
+  sheets?: Sheet[];
 };
 
-export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }: ColumnManagerModalProps) {
+export function ColumnManagerModal({ columns: initialColumns, onClose, onSave, sheets = [] }: ColumnManagerModalProps) {
   const [columns, setColumns] = useState<ColumnDefinition[]>(Array.isArray(initialColumns) ? initialColumns : []);
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
@@ -32,12 +34,16 @@ export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }:
   const [newColumnType, setNewColumnType] = useState<ColumnDefinition['type']>('text');
   const [newColumnRequired, setNewColumnRequired] = useState(false);
   const [newColumnOptions, setNewColumnOptions] = useState('');
+  const [newTargetSheetId, setNewTargetSheetId] = useState<string>('');
+  const [newDisplayColumnId, setNewDisplayColumnId] = useState<string>('');
 
   // Edit column form state
   const [editColumnName, setEditColumnName] = useState('');
   const [editColumnType, setEditColumnType] = useState<ColumnDefinition['type']>('text');
   const [editColumnRequired, setEditColumnRequired] = useState(false);
   const [editColumnOptions, setEditColumnOptions] = useState('');
+  const [editTargetSheetId, setEditTargetSheetId] = useState<string>('');
+  const [editDisplayColumnId, setEditDisplayColumnId] = useState<string>('');
 
   /**
    * Adds a new column
@@ -56,6 +62,8 @@ export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }:
       options: newColumnType === 'dropdown'
         ? newColumnOptions.split(',').map(o => o.trim()).filter(Boolean)
         : undefined,
+      targetSheetId: newColumnType === 'relation' && newTargetSheetId ? Number(newTargetSheetId) : undefined,
+      displayColumnId: newColumnType === 'relation' ? newDisplayColumnId : undefined,
     };
 
     setColumns([...columns, newColumn]);
@@ -65,6 +73,8 @@ export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }:
     setNewColumnType('text');
     setNewColumnRequired(false);
     setNewColumnOptions('');
+    setNewTargetSheetId('');
+    setNewDisplayColumnId('');
     setIsAddingNew(false);
   };
 
@@ -77,6 +87,8 @@ export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }:
     setEditColumnType(column.type);
     setEditColumnRequired(column.required || false);
     setEditColumnOptions(column.options?.join(', ') || '');
+    setEditTargetSheetId(column.targetSheetId ? String(column.targetSheetId) : '');
+    setEditDisplayColumnId(column.displayColumnId || '');
     setIsAddingNew(false); // Close add form if open
     setDeletingColumnId(null); // Close delete confirmation if open
   };
@@ -99,6 +111,8 @@ export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }:
           options: editColumnType === 'dropdown'
             ? editColumnOptions.split(',').map(o => o.trim()).filter(Boolean)
             : undefined,
+          targetSheetId: editColumnType === 'relation' && editTargetSheetId ? Number(editTargetSheetId) : undefined,
+          displayColumnId: editColumnType === 'relation' ? editDisplayColumnId : undefined,
         };
       }
       return col;
@@ -110,6 +124,8 @@ export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }:
     setEditColumnType('text');
     setEditColumnRequired(false);
     setEditColumnOptions('');
+    setEditTargetSheetId('');
+    setEditDisplayColumnId('');
   };
 
   /**
@@ -233,6 +249,7 @@ export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }:
                               <option value="email">Email</option>
                               <option value="phone">Phone</option>
                               <option value="url">URL</option>
+                              <option value="relation">Relation (Lookup)</option>
                             </select>
                           </div>
 
@@ -250,6 +267,47 @@ export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }:
                                 placeholder="Option 1, Option 2, Option 3"
                                 className="w-full rounded border border-input bg-background px-3 py-2 text-foreground focus:border-blue-500 focus:outline-none"
                               />
+                            </div>
+                          )}
+
+                          {/* Relation Config */}
+                          {editColumnType === 'relation' && (
+                            <div className="space-y-3 rounded-md border border-dashed border-border p-3">
+                              <div>
+                                <label htmlFor="editTargetSheet" className="mb-1 block text-sm text-muted-foreground">
+                                  Target Sheet *
+                                </label>
+                                <select
+                                  id="editTargetSheet"
+                                  value={editTargetSheetId}
+                                  onChange={e => setEditTargetSheetId(e.target.value)}
+                                  className="w-full rounded border border-input bg-background px-3 py-2 text-foreground focus:border-blue-500 focus:outline-none"
+                                >
+                                  <option value="">Select a sheet...</option>
+                                  {sheets.map(s => (
+                                    <option key={s.id} value={s.id}>{s.name}</option>
+                                  ))}
+                                </select>
+                              </div>
+
+                              {editTargetSheetId && (
+                                <div>
+                                  <label htmlFor="editDisplayColumn" className="mb-1 block text-sm text-muted-foreground">
+                                    Display Column *
+                                  </label>
+                                  <select
+                                    id="editDisplayColumn"
+                                    value={editDisplayColumnId}
+                                    onChange={e => setEditDisplayColumnId(e.target.value)}
+                                    className="w-full rounded border border-input bg-background px-3 py-2 text-foreground focus:border-blue-500 focus:outline-none"
+                                  >
+                                    <option value="">Select a column...</option>
+                                    {sheets.find(s => String(s.id) === editTargetSheetId)?.columns.map(c => (
+                                      <option key={c.id} value={c.id}>{c.name}</option>
+                                    ))}
+                                  </select>
+                                </div>
+                              )}
                             </div>
                           )}
 
@@ -430,6 +488,7 @@ export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }:
                     <option value="email">Email</option>
                     <option value="phone">Phone</option>
                     <option value="url">URL</option>
+                    <option value="relation">Relation (Lookup)</option>
                   </select>
                 </div>
 
@@ -447,6 +506,47 @@ export function ColumnManagerModal({ columns: initialColumns, onClose, onSave }:
                       placeholder="Option 1, Option 2, Option 3"
                       className="w-full rounded border border-input bg-background px-3 py-2 text-foreground focus:border-blue-500 focus:outline-none"
                     />
+                  </div>
+                )}
+
+                {/* Relation Config */}
+                {newColumnType === 'relation' && (
+                  <div className="space-y-3 rounded-md border border-dashed border-border p-3">
+                    <div>
+                      <label htmlFor="newTargetSheet" className="mb-1 block text-sm text-muted-foreground">
+                        Target Sheet *
+                      </label>
+                      <select
+                        id="newTargetSheet"
+                        value={newTargetSheetId}
+                        onChange={e => setNewTargetSheetId(e.target.value)}
+                        className="w-full rounded border border-input bg-background px-3 py-2 text-foreground focus:border-blue-500 focus:outline-none"
+                      >
+                        <option value="">Select a sheet...</option>
+                        {sheets.map(s => (
+                          <option key={s.id} value={s.id}>{s.name}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {newTargetSheetId && (
+                      <div>
+                        <label htmlFor="newDisplayColumn" className="mb-1 block text-sm text-muted-foreground">
+                          Display Column *
+                        </label>
+                        <select
+                          id="newDisplayColumn"
+                          value={newDisplayColumnId}
+                          onChange={e => setNewDisplayColumnId(e.target.value)}
+                          className="w-full rounded border border-input bg-background px-3 py-2 text-foreground focus:border-blue-500 focus:outline-none"
+                        >
+                          <option value="">Select a column...</option>
+                          {sheets.find(s => String(s.id) === newTargetSheetId)?.columns.map(c => (
+                            <option key={c.id} value={c.id}>{c.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                   </div>
                 )}
 

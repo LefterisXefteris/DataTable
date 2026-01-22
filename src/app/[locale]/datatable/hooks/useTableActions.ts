@@ -42,7 +42,7 @@ export const useTableActions = ({
   }, [setEditingCell]);
 
   // Handle cell value change
-  const handleCellChange = useCallback((rowId: number, column: string, value: string | number) => {
+  const handleCellChange = useCallback((rowId: string | number, column: string, value: string | number) => {
     setRows(prevRows =>
       prevRows.map((row) => {
         if (row.id === rowId) {
@@ -55,7 +55,7 @@ export const useTableActions = ({
   }, [setRows, markAsChanged]);
 
   // Start editing a cell
-  const startEditing = useCallback((rowId: number, column: string) => {
+  const startEditing = useCallback((rowId: string | number, column: string) => {
     // Modified to allow editing of itemName even if not new
     setEditingCell({ rowId, column });
   }, [setEditingCell]);
@@ -86,7 +86,7 @@ export const useTableActions = ({
   }, [columns, setRows, markAsChanged]);
 
   // Delete a row
-  const handleDeleteRow = useCallback((rowId: number) => {
+  const handleDeleteRow = useCallback((rowId: string | number) => {
     setRows((prev) => {
       const row = prev.find(r => r.id === rowId);
       if (row?.isNew) {
@@ -106,11 +106,13 @@ export const useTableActions = ({
     startTransition(async () => {
       try {
         const newRows = rows.filter(r => r.isNew && !r.isDeleted);
+        // Supports both number (inventory) and string (UUID) IDs
+        // Relies on !isNew to determine existing rows
         const updatedRows = rows.filter(
-          r => !r.isNew && !r.isDeleted && r.id > 0,
+          r => !r.isNew && !r.isDeleted,
         );
         const deletedRowIds = rows
-          .filter(r => r.isDeleted && !r.isNew && r.id > 0)
+          .filter(r => r.isDeleted && !r.isNew)
           .map(r => r.id);
 
         if (sheetType === 'inventory') {
@@ -133,7 +135,7 @@ export const useTableActions = ({
           // Update existing inventory rows
           if (updatedRows.length > 0) {
             const updates = updatedRows.map(row => ({
-              id: row.id,
+              id: Number(row.id), // Inventory always uses numeric IDs
               itemName: row.itemName as string,
               quantity: row.quantity as number,
               unit: row.unit as string,
@@ -150,15 +152,15 @@ export const useTableActions = ({
 
           // Delete inventory rows
           for (const rowId of deletedRowIds) {
-            const result = await deleteRow(rowId);
+            const result = await deleteRow(Number(rowId));
             if (!result.success) {
               throw new Error(result.error || 'Failed to delete row');
             }
           }
         } else if (sheetType === 'custom') {
           // Save custom sheet to database via API
-          if (!sheetId || typeof sheetId !== 'number') {
-            setError('Invalid sheet ID for custom sheet. Custom sheets must have a numeric ID.');
+          if (!sheetId) {
+            setError('Invalid sheet ID for custom sheet.');
             return;
           }
 

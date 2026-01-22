@@ -1,5 +1,4 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import Image from 'next/image';
 import Link from 'next/link';
 
 import { DashboardNav } from '@/components/DashboardNav';
@@ -22,14 +21,11 @@ export default async function DashboardLayout(props: {
         <div className="flex items-center justify-between">
           {/* Logo */}
           <Link href="/dashboard/" className="mr-6 flex items-center gap-2 transition-opacity hover:opacity-80">
-            <Image
-              src="/logo.png"
-              alt="DataTable"
-              width={140}
-              height={40}
-              className="h-10 w-auto object-contain"
-              priority
-            />
+            <div className="flex items-center gap-2">
+              <span className="text-3xl font-bold tracking-tight text-foreground">
+                DataTable
+              </span>
+            </div>
           </Link>
 
           {/* Navigation */}

@@ -83,7 +83,7 @@ export type ColumnDefinition = {
   name: string;
 
   /** Data type */
-  type: 'text' | 'number' | 'date' | 'dropdown' | 'checkbox' | 'email' | 'phone' | 'url';
+  type: 'text' | 'number' | 'date' | 'dropdown' | 'checkbox' | 'email' | 'phone' | 'url' | 'relation';
 
   /** For dropdown type: available options */
   options?: string[];
@@ -99,6 +99,12 @@ export type ColumnDefinition = {
 
   /** Column width (for UI) */
   width?: number;
+
+  /** For relation type: ID of the sheet to link to */
+  targetSheetId?: string | number;
+
+  /** For relation type: ID of the column to display */
+  displayColumnId?: string;
 };
 
 /**

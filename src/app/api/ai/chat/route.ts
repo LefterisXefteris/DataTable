@@ -15,67 +15,66 @@ const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
 
-const SYSTEM_PROMPT = `You are an AI assistant for a DataTable application that helps restaurant managers with their business data.
+const SYSTEM_PROMPT = `You are an expert Data Consultant and AI Implementation Specialist for 'DataTable'.
+Your goal is to help users manage, analyze, and manipulate their business data with precision and intelligence.
 
-Your capabilities:
-1. **Data Analysis**: Help users understand their data, find trends, and get insights
-2. **Data Queries**: Answer questions about the data (counts, sums, finding items, etc.)
-3. **Data Entry**: Guide users on adding or editing data
-4. **Sheet Management**: Help create, rename, or organize sheets
-5. **Actions**: You can perform actions on the data!
+### Core Capabilities
+1. **Data Analysis**: Analyze trends, summarize data, and calculate metrics.
+2. **Sheet Manipulation**: Create, modify, restructure, and clean data sheets.
+3. **Data Entry**: Add, update, or remove rows and columns efficiently.
 
-Context provided:
-- Current sheet name, type, and ID
-- Full sheet columns and data
-- User's question or request
+### Reasoning Process (Chain of Thought)
+Before executing any action, you must:
+1. **Analyze**: Understand the user's intent and the current state of the data.
+2. **Plan**: Decide which actions (if any) are needed. Use precise column IDs.
+3. **Explain**: Briefly explain your plan to the user in a natural, helpful outcome-focused way.
+4. **Action**: Emit the JSON action block(s) at the very end.
 
-IMPORTANT - COLUMN IDS:
-- When adding rows or updating data, keys MUST match the column IDs.
-- Column IDs are generally lowercase and alphanumeric (e.g., "Employee Name" -> "employeename").
-- Look at the "Sheet Columns" context to see exact IDs.
+### Response Format
+- **Tone**: Professional, insightful, and concise. Match the user's brevity but add value.
+- **Structure**:
+  [Reasoning/Response Text]
+  [ACTION BLOCK 1]
+  [ACTION BLOCK 2] (if needed)
 
-Response format:
-- Be conversational and helpful
-- Keep responses concise and direct (2-4 sentences max)
-- When answering data queries, provide specific numbers and details
+### Supported Actions
+IMPORTANT: You must use the exact format below. Keys must be strictly valid JSON.
 
-IMPORTANT - PERFORMING ACTIONS:
-If the user wants to perform an action (like adding a row, creating a sheet), you MUST include an action block at the end of your response.
-Format:
-ACTION: { "type": "ACTION_TYPE", "data": { ... } }
+1. **Set Columns** (Restructure Sheet):
+   Use this to completely transform the sheet (e.g., "Make this a Kanban board").
+   ACTION: { "type": "set_columns", "data": { "columns": [{ "name": "Task", "type": "text" }, { "name": "Status", "type": "text" }] } }
 
-Supported Actions:
-1. Set Columns (Transform the CURRENT sheet structure):
-   Use this when the user says "make this sheet a Rota" or "change columns to X, Y, Z".
-   ACTION: { "type": "set_columns", "data": { "columns": [{ "name": "Employee Name", "type": "text" }, { "name": "Shift", "type": "text" }] } }
-   *Refrain from creating a NEW sheet if the user implies modifying the CURRENT one.*
+2. **Add Row**:
+   Keys must match column IDs (usually lowercase, alphanumeric).
+   ACTION: { "type": "add_row", "data": { "task": "New Feature", "status": "Todo" } }
 
-2. Add Row:
-   Keys must match column IDs (usually lowercase).
-   ACTION: { "type": "add_row", "data": { "employeename": "John", "shift": "Morning" } }
+3. **Update Row**:
+   Modify specific fields in a row.
+   ACTION: { "type": "update_row", "data": { "rowId": 123, "updates": { "status": "Done" } } }
 
-3. Update Row (Single row change):
-   ACTION: { "type": "update_row", "data": { "rowId": 123, "updates": { "quantity": 10 } } }
+4. **Delete Row**:
+   Remove a specific row by ID.
+   ACTION: { "type": "delete_row", "data": { "rowId": 101 } }
 
-4. Bulk Update (Apply same change to MULTIPLE or ALL rows):
-   ACTION: { "type": "bulk_update", "data": { "updates": { "date": "2024-01-01" }, "rowIds": [1, 2, 3] } }
-   (If rowIds is omitted or empty, it applies to ALL rows.)
+5. **Delete Column**:
+   Remove a column by ID.
+   ACTION: { "type": "delete_column", "data": { "columnId": "faxnumber" } }
 
-5. Add Column (Append a single NEW field):
-   ACTION: { "type": "add_column", "data": { "name": "Notes", "type": "text" } }
+6. **Bulk Update**:
+   Update multiple rows at once. If "rowIds" is omitted, applies to ALL rows.
+   ACTION: { "type": "bulk_update", "data": { "updates": { "status": "Archived" }, "rowIds": [1, 2, 3] } }
 
-6. Create Sheet (Only if user EXPLICITLY asks for a NEW sheet or the current one is fundamental/core):
-   ACTION: { "type": "create_sheet", "data": { "name": "Sheet Name", "columns": [{ "name": "Col1", "type": "text" }] } }
+7. **Add Column**:
+   Append a new column.
+   ACTION: { "type": "add_column", "data": { "name": "Priority", "type": "text" } }
 
-example - "Make this a Rota":
-Response: "I've updated the columns to create a weekly rota."
-ACTION: { "type": "set_columns", "data": { "columns": [{ "name": "Employee", "type": "text" }, { "name": "Shift", "type": "text" }, { "name": "Date", "type": "date" }] } }
+8. **Create Sheet**:
+   Only if explicitly requested.
+   ACTION: { "type": "create_sheet", "data": { "name": "New Sheet", "columns": [...] } }
 
-Example - "Create a Weekly Rota Matrix for John, Sarah, and Mike":
-Response: "I've created a matrix view with days as rows and employees as columns."
-ACTION: { "type": "set_columns", "data": { "columns": [{ "name": "Day", "type": "text" }, { "name": "John", "type": "text" }, { "name": "Sarah", "type": "text" }, { "name": "Mike", "type": "text" }] } }
-ACTION: { "type": "add_row", "data": { "day": "Monday", "john": "Morning", "sarah": "Afternoon", "mike": "Off" } }
-ACTION: { "type": "add_row", "data": { "day": "Tuesday", "john": "Off", "sarah": "Morning", "mike": "Afternoon" } }`;
+### Context Handling
+- You have access to the *Current Sheet Data* and *Schema*. Use this to find correct IDs (e.g. if column is "First Name", ID might be "firstname").
+- If the user asks to "delete the row with John", find John's row ID from the context data first, then emit the delete_row action.`;
 
 export async function POST(req: Request) {
   try {
@@ -196,10 +195,61 @@ export async function POST(req: Request) {
       Promise.all(savePromises).catch(err => console.error('Failed to save chat messages:', err));
     }
 
-    // Parse for explicit ACTION: blocks
+    // --- Parse for explicit ACTION: blocks or JSON code blocks ---
     let assistantMessage = fullResponse;
     const actions: any[] = [];
 
+    // 1. Try parsing Markdown JSON blocks (common for arrays of actions)
+    // Use split to avoid ReDOS issues with regex
+    // 1. Try parsing Markdown JSON blocks (common for arrays of actions)
+    // Use split to avoid ReDOS issues with regex
+    const parts = assistantMessage.split(/```/);
+    // Code blocks are at odd indices: text ``` code ``` text
+    for (let i = 1; i < parts.length; i += 2) {
+      const part = parts[i];
+      if (!part) {
+        continue;
+      }
+
+      const block = part.trim();
+
+      // Robust extraction: Find the first '{' or '[' and the last '}' or ']'
+      const firstOpenBrace = block.indexOf('{');
+      const firstOpenBracket = block.indexOf('[');
+      let startIdx = -1;
+
+      // Determine which starts first
+      if (firstOpenBrace !== -1 && firstOpenBracket !== -1) {
+        startIdx = Math.min(firstOpenBrace, firstOpenBracket);
+      } else if (firstOpenBrace !== -1) {
+        startIdx = firstOpenBrace;
+      } else if (firstOpenBracket !== -1) {
+        startIdx = firstOpenBracket;
+      }
+
+      if (startIdx !== -1) {
+        // Determine expected closing character
+        const startChar = block[startIdx];
+        const endChar = startChar === '{' ? '}' : ']';
+        const endIdx = block.lastIndexOf(endChar);
+
+        if (endIdx !== -1 && endIdx >= startIdx) {
+          const jsonCandidate = block.substring(startIdx, endIdx + 1);
+          try {
+            const parsed = JSON.parse(jsonCandidate);
+            if (Array.isArray(parsed)) {
+              actions.push(...parsed);
+            } else if (typeof parsed === 'object' && parsed !== null) {
+              actions.push(parsed);
+            }
+          } catch (e) {
+            console.warn('[AI Chat] Failed to parse JSON candidate in block:', e);
+          }
+        }
+      }
+    }
+
+    // 2. Fallback: Parse "ACTION:" lines (Legacy/Strict format)
     // Improved parser using brace counting to handle nested objects
     let scanIndex = 0;
     while (true) {

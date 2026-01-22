@@ -45,6 +45,27 @@ export const SUBSCRIPTION_PLANS = {
       bookingsPerMonth: -1, // unlimited
     },
   },
+  TEAMS: {
+    name: 'Teams',
+    price: 49, // Monthly price
+    priceYearly: 490, // Annual price (~10 months)
+    priceId: process.env.STRIPE_PRICE_ID_TEAMS_MONTHLY || '',
+    priceIdYearly: process.env.STRIPE_PRICE_ID_TEAMS_YEARLY || '',
+    features: [
+      'Everything in Pro',
+      'Up to 5 team members',
+      'Shared sheets & collaboration',
+      'Team management dashboard',
+      'Activity logs',
+      'Priority support',
+    ],
+    limits: {
+      inventoryItems: -1,
+      staffMembers: -1,
+      bookingsPerMonth: -1,
+      teamMembers: 5,
+    },
+  },
 } as const;
 
 export type PlanType = keyof typeof SUBSCRIPTION_PLANS;

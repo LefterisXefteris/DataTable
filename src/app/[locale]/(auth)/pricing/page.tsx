@@ -68,7 +68,7 @@ export default function PricingPage() {
         </div>
 
         {/* Pricing Cards */}
-        <div className="mt-16 grid gap-8 md:grid-cols-2 lg:mx-auto lg:max-w-4xl">
+        <div className="mt-16 grid gap-8 md:grid-cols-3 lg:mx-auto lg:max-w-6xl">
           {/* Free Plan */}
           <PricingCard
             plan="FREE"
@@ -91,6 +91,22 @@ export default function PricingPage() {
                 : SUBSCRIPTION_PLANS.PRO.priceId
             }
             features={SUBSCRIPTION_PLANS.PRO.features}
+            currentPlan={currentPlan}
+            isPopular={false}
+          />
+
+          {/* Teams Plan */}
+          <PricingCard
+            plan="TEAMS"
+            name={SUBSCRIPTION_PLANS.TEAMS.name}
+            price={billingInterval === 'year' ? 41 : SUBSCRIPTION_PLANS.TEAMS.price}
+            interval={billingInterval}
+            priceId={
+              billingInterval === 'year'
+                ? SUBSCRIPTION_PLANS.TEAMS.priceIdYearly
+                : SUBSCRIPTION_PLANS.TEAMS.priceId
+            }
+            features={SUBSCRIPTION_PLANS.TEAMS.features}
             currentPlan={currentPlan}
             isPopular={true}
           />

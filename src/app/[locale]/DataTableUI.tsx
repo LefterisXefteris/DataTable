@@ -2,11 +2,12 @@
 
 import type { ColumnDefinition, EditableRow, TableRow } from './datatable/types';
 import type { PaginationSettings } from './datatable/utils/pagination';
-
 import dynamic from 'next/dynamic';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { useModal } from '@/hooks/useModal';
-import { createEmptyRow, DEFAULT_COLUMNS, migrateRowData } from '@/lib/sheets/columnManager';
+import { createColumn, createEmptyRow, DEFAULT_COLUMNS, migrateRowData } from '@/lib/sheets/columnManager';
 import { TableBody, TableColumnHeaders, TableHeader } from './datatable/components';
 import { PaginationControls } from './datatable/components/PaginationControls';
 import { useTableActions, useTableState } from './datatable/hooks';
@@ -35,9 +36,57 @@ type Sheet = {
 
 export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] }) => {
   // Initialize with server-provided sheets or empty array
+  // We utilize useEffect to restore order from localStorage to avoid Hydration Mismatch
   const [sheets, setSheets] = useState<Sheet[]>(initialSheets);
 
+  // Initialize activeSheetId
   const [activeSheetId, setActiveSheetId] = useState<number | string>('');
+
+  // Restore sheet order from localStorage on mount
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedOrder = localStorage.getItem('sheetOrder');
+      if (savedOrder) {
+        try {
+          const orderIds = JSON.parse(savedOrder) as number[];
+
+          setSheets((prevSheets) => {
+            const sheetMap = new Map(prevSheets.map(s => [s.id, s]));
+            const orderedSheets = orderIds
+              .filter(id => sheetMap.has(id))
+              .map(id => sheetMap.get(id)!);
+            const remainingSheets = prevSheets.filter(s => !orderIds.includes(Number(s.id)));
+            const newSheets = [...orderedSheets, ...remainingSheets];
+
+            // Avoid update if order allows matches
+            if (newSheets.length === prevSheets.length && newSheets.every((s, i) => s.id === prevSheets[i]?.id)) {
+              return prevSheets;
+            }
+            return newSheets;
+          });
+        } catch {
+          // Ignore parse errors
+        }
+      }
+    }
+  }, []);
+
+  // Restore activeSheetId from localStorage on mount
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedActiveSheet = localStorage.getItem('activeSheetId');
+      if (savedActiveSheet) {
+        const savedId = Number(savedActiveSheet);
+        // Only set if we haven't already set it (e.g. from props or default logic)
+        // Actually, we should check if sheets contains it?
+        // But sheets might be stale in this closure if we invoke solely on mount?
+        // No, setActiveSheetId functional update isn't needed here, but we need to check existence or trust it.
+        // We'll trust it for now and let the validation effect handle cleanup if it's invalid.
+        setActiveSheetId(savedId);
+      }
+    }
+  }, []);
+
   const [editingSheetId, setEditingSheetId] = useState<number | string | null>(null);
   const [editingSheetName, setEditingSheetName] = useState('');
   const [sheetToDelete, setSheetToDelete] = useState<Sheet | null>(null);
@@ -54,28 +103,6 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const previousRowCountRef = useRef(0);
 
-  // Initialize with sheets and restore sheet order from localStorage
-  useEffect(() => {
-    const savedOrder = localStorage.getItem('sheetOrder');
-    if (savedOrder) {
-      try {
-        const orderIds = JSON.parse(savedOrder) as number[];
-
-        setSheets((prevSheets) => {
-          const sheetMap = new Map(prevSheets.map(s => [s.id, s]));
-          const orderedSheets = orderIds
-            .filter(id => sheetMap.has(id))
-            .map(id => sheetMap.get(id)!);
-          // Add any new sheets that weren't in the saved order
-          const remainingSheets = prevSheets.filter(s => !orderIds.includes(Number(s.id)));
-          return [...orderedSheets, ...remainingSheets];
-        });
-      } catch {
-        // Ignore parse errors
-      }
-    }
-  }, []);
-
   // Persist activeSheetId to localStorage
   useEffect(() => {
     if (activeSheetId) {
@@ -83,21 +110,22 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
     }
   }, [activeSheetId]);
 
-  // Restore activeSheetId from localStorage on mount
+  // Validate activeSheetId on mount or when sheets change (e.g. deletion)
   useEffect(() => {
-    const savedActiveSheet = localStorage.getItem('activeSheetId');
-    if (savedActiveSheet && sheets.length > 0) {
-      const savedId = Number(savedActiveSheet);
-      if (sheets.some(s => s.id === savedId)) {
-        setActiveSheetId(savedId);
-      } else {
-        setActiveSheetId(sheets[0]?.id || '');
+    if (sheets.length > 0) {
+      const exists = sheets.some(s => s.id === activeSheetId);
+      if (!exists) {
+        // If current active ID doesn't exist, switch to the first sheet
+        // Check local storage one last time to be safe? No, we trust state now.
+        const firstSheetId = sheets[0]?.id;
+        if (firstSheetId !== undefined && firstSheetId !== activeSheetId) {
+          setActiveSheetId(firstSheetId);
+        }
       }
-    } else if (sheets.length > 0 && !activeSheetId) {
-      setActiveSheetId(sheets[0]?.id || '');
+    } else if (activeSheetId) {
+      setActiveSheetId('');
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sheets.length]);
+  }, [sheets, activeSheetId]);
 
   useEffect(() => {
     if (editingSheetId !== null && renameInputRef.current) {
@@ -229,11 +257,16 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
 
     try {
       // Save to database
-      const initialColumns = DEFAULT_COLUMNS.custom || [];
-      const initialRows = Array.from({ length: 4 }).map((_, i) => ({
+      // Create 10 default columns (Column A - Column J)
+      const initialColumns = Array.from({ length: 10 }).map((_, i) =>
+        createColumn(`Column ${String.fromCharCode(65 + i)}`, 'text'),
+      );
+
+      // Create 50 empty rows
+      const initialRows = Array.from({ length: 50 }).map((_, i) => ({
         id: Date.now() + i, // Temporary ID, DB might ignore or replace
         ...createEmptyRow(initialColumns),
-        isNew: true, // Mark as new so they might be editable immediately? Actually for custom sheet they are JUST data.
+        isNew: true,
       }));
 
       // For custom sheets API, we just send "rows" array. ID handling depends on server.
@@ -825,14 +858,25 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
               }
 
               // --- Add Row ---
+              // --- Add Row ---
               if (action.type === 'add_row') {
                 const rawData = action.data || {};
                 const normalizedData: any = {};
 
-                // Normalize keys
+                // Normalize keys and check for missing columns
                 Object.keys(rawData).forEach((key) => {
                   const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
                   normalizedData[normalizedKey] = rawData[key];
+
+                  // Check if column exists, if not create it
+                  if (!currentColumns.some(c => c.id === normalizedKey)) {
+                    currentColumns.push({
+                      id: normalizedKey,
+                      name: key.charAt(0).toUpperCase() + key.slice(1), // Capitalize first letter
+                      type: 'text',
+                    });
+                    columnsChanged = true;
+                  }
                 });
 
                 const newRow = {
@@ -896,6 +940,24 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                     name,
                     type: type || 'text',
                   });
+                  columnsChanged = true;
+                }
+              }
+
+              // --- Delete Row ---
+              if (action.type === 'delete_row') {
+                const { rowId } = action.data;
+                if (rowId) {
+                  currentRows = currentRows.filter(r => r.id !== rowId);
+                  rowsChanged = true;
+                }
+              }
+
+              // --- Delete Column ---
+              if (action.type === 'delete_column') {
+                const { columnId } = action.data;
+                if (columnId) {
+                  currentColumns = currentColumns.filter(c => c.id !== columnId);
                   columnsChanged = true;
                 }
               }
@@ -1286,9 +1348,114 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                   // eslint-disable-next-line no-alert
                   alert('Failed to create template sheet. Please try again.');
                 }
+              } else if (templateId === 'crm') {
+                const sheetName = 'Simple CRM';
+                const columns = DEFAULT_COLUMNS.crm;
+
+                if (!columns) {
+                  // eslint-disable-next-line no-alert
+                  alert('Template configuration not found.');
+                  return;
+                }
+
+                try {
+                  const today = new Date().toISOString().split('T')[0];
+                  const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+                  const yesterday = new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+                  const response = await fetch('/api/custom-sheets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      sheetName,
+                      sheetType: 'custom',
+                      columns,
+                      rows: [
+                        {
+                          contactName: 'Sarah Johnson',
+                          email: 'sarah.j@techcorp.com',
+                          phone: '+44 7700 900123',
+                          company: 'TechCorp Ltd',
+                          dealValue: 15000,
+                          status: 'Proposal',
+                          lastContact: yesterday,
+                          notes: 'Sent pricing proposal. Follow up in 2 days.',
+                        },
+                        {
+                          contactName: 'Michael Chen',
+                          email: 'mchen@innovate.io',
+                          phone: '+44 7700 900456',
+                          company: 'Innovate.io',
+                          dealValue: 8500,
+                          status: 'Qualified',
+                          lastContact: today,
+                          notes: 'Interested in premium plan. Demo scheduled.',
+                        },
+                        {
+                          contactName: 'Emma Williams',
+                          email: 'emma@startuphub.co',
+                          phone: '+44 7700 900789',
+                          company: 'StartupHub',
+                          dealValue: 3000,
+                          status: 'Lead',
+                          lastContact: lastWeek,
+                          notes: 'Downloaded whitepaper. Needs qualification call.',
+                        },
+                        {
+                          contactName: 'James Brown',
+                          email: 'james.b@enterprise.com',
+                          phone: '+44 7700 900321',
+                          company: 'Enterprise Solutions',
+                          dealValue: 25000,
+                          status: 'Won',
+                          lastContact: yesterday,
+                          notes: 'Signed 12-month contract!',
+                        },
+                        {
+                          contactName: 'Lisa Anderson',
+                          email: 'lisa@agency.net',
+                          phone: '+44 7700 900654',
+                          company: 'Creative Agency',
+                          dealValue: 5000,
+                          status: 'Contacted',
+                          lastContact: today,
+                          notes: 'Left voicemail. Awaiting callback.',
+                        },
+                      ],
+                      metadata: {
+                        source: 'template',
+                        templateId,
+                        createdAt: new Date().toISOString(),
+                      },
+                    }),
+                  });
+
+                  if (!response.ok) {
+                    throw new Error('Failed to create template sheet');
+                  }
+
+                  const result = await response.json();
+                  const savedSheet = result.data;
+                  const sheetId = typeof savedSheet.id === 'string' ? Number.parseInt(savedSheet.id, 10) : savedSheet.id;
+
+                  const newSheet: Sheet = {
+                    id: sheetId,
+                    name: savedSheet.sheetName,
+                    data: [],
+                    columns: savedSheet.columns,
+                    sheetType: 'custom',
+                    isCore: false,
+                    pagination: DEFAULT_PAGINATION,
+                  };
+
+                  setSheets(prevSheets => [...prevSheets, newSheet]);
+                  setActiveSheetId(sheetId);
+                } catch (error) {
+                  console.error('Failed to create template sheet:', error);
+                  toast.error('Failed to create template sheet. Please try again.');
+                }
               } else {
-                // eslint-disable-next-line no-alert
-                alert(`Selected template: ${templateId}. This template is not yet implemented.`);
+                toast.info(`Selected template: ${templateId}. This template is not yet implemented.`);
               }
             }}
           />
@@ -1423,6 +1590,10 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                   onStopEditing={actions.stopEditing}
                   onDeleteRow={actions.handleDeleteRow}
                   onAddRow={actions.handleAddRow}
+                  onReaction={undefined}
+                  sheets={sheets}
+                  allSheets={sheets}
+                  currentSheetId={activeSheetId}
                 />
               </table>
             </div>

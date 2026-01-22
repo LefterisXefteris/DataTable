@@ -37,8 +37,22 @@ export const TableColumnHeaders = ({ columns, onAddColumn }: TableColumnHeadersP
       </colgroup>
       <thead className="sticky top-0 z-20 bg-muted/95 backdrop-blur-sm">
         <tr className="border-b border-border">
-          {(Array.isArray(columns) ? columns : []).map(column => (
-            <th key={column.id} className="border-r border-border/30 bg-muted/50 px-6 py-3 text-left">
+          {(Array.isArray(columns) ? columns : []).map((column, index) => (
+            <th
+              key={column.id}
+              className="border-r border-border/30 bg-muted/50 px-6 py-3 text-left focus:ring-2 focus:ring-primary/20 focus:outline-none focus:ring-inset"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Tab' && !e.shiftKey) {
+                  // If it's the last column and we have an add column handler
+                  const isLastColumn = index === columns.length - 1;
+                  if (isLastColumn && onAddColumn) {
+                    e.preventDefault();
+                    onAddColumn();
+                  }
+                }
+              }}
+            >
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-medium tracking-wide text-muted-foreground">{column.name}</span>
                 {column.locked && (

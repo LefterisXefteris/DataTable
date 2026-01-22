@@ -16,16 +16,16 @@ type UseSheetManagementProps = {
 
 type UseSheetManagementReturn = {
   sheets: Sheet[];
-  activeSheetId: number;
+  activeSheetId: number | string;
   activeSheet: Sheet;
-  editingSheetId: number | null;
+  editingSheetId: number | string | null;
   editingSheetName: string;
   renameInputRef: React.RefObject<HTMLInputElement | null>;
-  setActiveSheetId: (id: number) => void;
-  handleStartRenameSheet: (sheetId: number, currentName: string) => void;
-  handleRenameSheet: (sheetId: number) => void;
+  setActiveSheetId: (id: number | string) => void;
+  handleStartRenameSheet: (sheetId: number | string, currentName: string) => void;
+  handleRenameSheet: (sheetId: number | string) => void;
   handleCancelRename: () => void;
-  handleDeleteSheet: (sheetId: number) => void;
+  handleDeleteSheet: (sheetId: number | string) => void;
   setSheets: React.Dispatch<React.SetStateAction<Sheet[]>>;
   setEditingSheetName: (name: string) => void;
 };
@@ -38,8 +38,8 @@ export const useSheetManagement = ({
 }: UseSheetManagementProps): UseSheetManagementReturn => {
   // State
   const [sheets, setSheets] = useState<Sheet[]>(initialSheets);
-  const [activeSheetId, setActiveSheetId] = useState(initialSheets[0]?.id || 1);
-  const [editingSheetId, setEditingSheetId] = useState<number | null>(null);
+  const [activeSheetId, setActiveSheetId] = useState<number | string>(initialSheets[0]?.id || 1);
+  const [editingSheetId, setEditingSheetId] = useState<number | string | null>(null);
   const [editingSheetName, setEditingSheetName] = useState('');
   const renameInputRef = useRef<HTMLInputElement>(null);
 
@@ -97,7 +97,7 @@ export const useSheetManagement = ({
   /**
    * Start renaming a sheet
    */
-  const handleStartRenameSheet = (sheetId: number, currentName: string) => {
+  const handleStartRenameSheet = (sheetId: number | string, currentName: string) => {
     const sheet = sheets.find(s => s.id === sheetId);
     // Only allow renaming non-core sheets
     if (sheet && !sheet.isCore) {
@@ -119,7 +119,7 @@ export const useSheetManagement = ({
   /**
    * Submit sheet rename
    */
-  const handleRenameSheet = async (sheetId: number) => {
+  const handleRenameSheet = async (sheetId: number | string) => {
     if (!editingSheetName.trim()) {
       handleCancelRename();
       return;
@@ -157,7 +157,7 @@ export const useSheetManagement = ({
   /**
    * Delete a sheet
    */
-  const handleDeleteSheet = async (sheetId: number) => {
+  const handleDeleteSheet = async (sheetId: number | string) => {
     const sheet = sheets.find(s => s.id === sheetId);
     if (!sheet || sheet.isCore) {
       return;

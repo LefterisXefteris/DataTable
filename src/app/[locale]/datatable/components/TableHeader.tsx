@@ -103,10 +103,11 @@ export const TableHeader = ({
             <Button
               variant="outline"
               size="sm"
-              onClick={props.onSendWhatsApp}
-              className="h-8 border-border bg-muted/20 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              onClick={e => e.preventDefault()} // Disabled behavior
+              className="h-8 cursor-not-allowed border-border bg-muted/20 text-muted-foreground opacity-50 grayscale"
+              title="Coming Soon"
             >
-              <MessageCircle className="mr-2 h-3.5 w-3.5 text-green-500" />
+              <MessageCircle className="mr-2 h-3.5 w-3.5" />
               <span className="hidden text-xs sm:inline">WhatsApp</span>
             </Button>
           )}

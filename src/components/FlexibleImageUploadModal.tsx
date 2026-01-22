@@ -39,6 +39,49 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
     }
   };
 
+  // Helper to compress image before upload
+  const compressImage = async (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const img = new window.Image();
+      img.src = URL.createObjectURL(file);
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+
+        // Max dimension 2048px (standard for GPT-4o Vision optimization)
+        const MAX_DIMENSION = 2048;
+        if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
+          if (width > height) {
+            height *= MAX_DIMENSION / width;
+            width = MAX_DIMENSION;
+          } else {
+            width *= MAX_DIMENSION / height;
+            height = MAX_DIMENSION;
+          }
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Failed to get canvas context'));
+          return;
+        }
+
+        // Draw white background (prevent transparency issues)
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+
+        // Compress to JPEG at 0.7 quality (good balance)
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+        resolve(dataUrl);
+      };
+      img.onerror = () => reject(new Error('Image load failed'));
+    });
+  };
+
   const handleProcessImage = async () => {
     if (!selectedImage) {
       return;
@@ -48,83 +91,75 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
     setError(null);
 
     try {
-      // Convert image to base64
-      const reader = new FileReader();
-      reader.readAsDataURL(selectedImage);
+      // Compress image client-side to avoid payload limits
+      const base64Image = await compressImage(selectedImage);
 
-      reader.onload = async () => {
-        const base64Image = reader.result as string;
+      // Use absolute path to avoid locale prefix issues
+      const apiUrl = `${window.location.origin}/api/inventory/parse-image`;
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: base64Image }),
+      });
 
-        try {
-          // Use absolute path to avoid locale prefix issues
-          const apiUrl = `${window.location.origin}/api/inventory/parse-image`;
-          const response = await fetch(apiUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ image: base64Image }),
-          });
+      // Check if response is OK
+      if (!response.ok) {
+        let errorText = await response.text();
+        console.error('API Error Response:', errorText);
 
-          // Check if response is OK
-          if (!response.ok) {
-            const text = await response.text();
-            console.error('API Error Response:', text);
-            setError(`Server error (${response.status}): ${text.substring(0, 100)}`);
-            setIsProcessing(false);
-            return;
-          }
-
-          // Get response text first
-          const responseText = await response.text();
-
-          // Try to parse JSON
-          let data;
-          try {
-            data = JSON.parse(responseText);
-          } catch {
-            console.error('JSON Parse Error. Response was:', responseText);
-            setError('Server returned invalid response. Check console for details.');
-            setIsProcessing(false);
-            return;
-          }
-
-          // Handle the response
-          if (data.success && data.data) {
-            const extractedResult = {
-              columns: data.data.columns || [],
-              rows: data.data.rows || [],
-              dataType: data.data.dataType,
-              confidence: data.data.confidence,
-            };
-            setExtractedData(extractedResult);
-
-            // Generate default sheet name (avoid colons for Excel compatibility)
-            const now = new Date();
-            const day = String(now.getDate()).padStart(2, '0');
-            const month = now.toLocaleString('en-GB', { month: 'short' });
-            const hour = String(now.getHours()).padStart(2, '0');
-            const minute = String(now.getMinutes()).padStart(2, '0');
-            const timestamp = `${day} ${month} ${hour}h${minute}`;
-            const defaultName = `${extractedResult.dataType || 'Custom'} - ${timestamp}`;
-            setSheetName(defaultName);
-          } else {
-            setError(data.error || 'Failed to process image. Please ensure the image contains business-related data.');
-          }
-        } catch (fetchError) {
-          console.error('Fetch error:', fetchError);
-          setError('Network error. Please check your connection.');
-          setIsProcessing(false);
-        } finally {
-          setIsProcessing(false);
+        // Identify common errors
+        if (response.status === 413) {
+          errorText = 'Image is still too large. Please try a smaller image.';
+        } else if (response.status === 504) {
+          errorText = 'Processing timed out. The table might be too complex.';
         }
-      };
 
-      reader.onerror = () => {
-        setError('Failed to read image file');
-        setIsProcessing(false);
-      };
+        setError(`Error (${response.status}): ${errorText.substring(0, 100)}`);
+        return;
+      }
+
+      // Get response text first
+      const responseText = await response.text();
+
+      // Try to parse JSON
+      let data;
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        console.error('JSON Parse Error. Response was:', responseText);
+        setError('Server returned invalid response. Check console for details.');
+        return;
+      }
+
+      // Handle the response
+      if (data.success && data.data) {
+        const extractedResult = {
+          columns: data.data.columns || [],
+          rows: (data.data.rows || []).map((row: any, index: number) => ({
+            ...row,
+            _id: `temp-${Date.now()}-${index}`,
+          })),
+          dataType: data.data.dataType,
+          confidence: data.data.confidence,
+        };
+        setExtractedData(extractedResult);
+
+        // Generate default sheet name (avoid colons for Excel compatibility)
+        const now = new Date();
+        const day = String(now.getDate()).padStart(2, '0');
+        const month = now.toLocaleString('en-GB', { month: 'short' });
+        const hour = String(now.getHours()).padStart(2, '0');
+        const minute = String(now.getMinutes()).padStart(2, '0');
+        const timestamp = `${day} ${month} ${hour}h${minute}`;
+        const defaultName = `${extractedResult.dataType || 'Custom'} - ${timestamp}`;
+        setSheetName(defaultName);
+      } else {
+        setError(data.error || 'Failed to process image. Please ensure the image contains business-related data.');
+      }
     } catch (err) {
       setError('Error processing image. Please try again.');
       console.error('Image processing error:', err);
+    } finally {
       setIsProcessing(false);
     }
   };
@@ -329,7 +364,7 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
                         </thead>
                         <tbody>
                           {extractedData.rows.map((row, rowIndex) => (
-                            <tr key={`row-${rowIndex}`} className="border-b border-border/50">
+                            <tr key={row._id || `row-${rowIndex}`} className="border-b border-border/50">
                               {extractedData.columns.map(col => (
                                 <td key={`cell-${rowIndex}-${col.id}`} className="px-3 py-2">
                                   <input
