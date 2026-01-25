@@ -1,5 +1,6 @@
 import type { ColumnDefinition, EditableRow, EditingCell } from '../types';
-import { useCallback, useTransition } from 'react';
+import { useCallback, useEffect, useRef, useTransition } from 'react';
+import { toast } from 'sonner';
 import {
   batchUpdateRows,
   createRow,
@@ -36,6 +37,12 @@ export const useTableActions = ({
 }: UseTableActionsProps) => {
   const [isPending, startTransition] = useTransition();
 
+  // Keep a ref to rows for access inside callbacks without adding to dependency array
+  const rowsRef = useRef(rows);
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
+
   // Stop editing a cell
   const stopEditing = useCallback(() => {
     setEditingCell(null);
@@ -43,6 +50,12 @@ export const useTableActions = ({
 
   // Handle cell value change
   const handleCellChange = useCallback((rowId: string | number, column: string, value: string | number) => {
+    // Check for deletion (previous value was not empty, new value is empty)
+    const currentRow = rowsRef.current.find(r => String(r.id) === String(rowId));
+    const previousValue = currentRow ? currentRow[column] : undefined;
+    const isDeletion = (value === '' || value === null || value === undefined)
+      && (previousValue !== '' && previousValue !== null && previousValue !== undefined);
+
     setRows(prevRows =>
       prevRows.map((row) => {
         if (row.id === rowId) {
@@ -52,6 +65,27 @@ export const useTableActions = ({
       }),
     );
     markAsChanged();
+
+    if (isDeletion) {
+      toast('Cell value deleted', {
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            // Restore previous value
+            setRows(prevRows =>
+              prevRows.map((row) => {
+                if (row.id === rowId) {
+                  return { ...row, [column]: previousValue };
+                }
+                return row;
+              }),
+            );
+            markAsChanged();
+          },
+        },
+        duration: 5000,
+      });
+    }
   }, [setRows, markAsChanged]);
 
   // Start editing a cell
@@ -63,7 +97,7 @@ export const useTableActions = ({
   // Add a new row
   const handleAddRow = useCallback(() => {
     const newRow: EditableRow = {
-      id: Date.now(),
+      id: `new_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       isNew: true,
     } as EditableRow;
 
@@ -120,7 +154,7 @@ export const useTableActions = ({
           for (const row of newRows) {
             const result = await createRow({
               itemName: row.itemName as string,
-              quantity: row.quantity as number,
+              quantity: Number(row.quantity) || 0,
               unit: row.unit as string,
               status: row.status as string,
               date: row.date as string | null,
@@ -137,7 +171,7 @@ export const useTableActions = ({
             const updates = updatedRows.map(row => ({
               id: Number(row.id), // Inventory always uses numeric IDs
               itemName: row.itemName as string,
-              quantity: row.quantity as number,
+              quantity: Number(row.quantity) || 0,
               unit: row.unit as string,
               status: row.status as string,
               date: row.date as string | null,
@@ -194,7 +228,7 @@ export const useTableActions = ({
           if (result.success && result.data?.rows) {
             const savedRows = result.data.rows.map((row: any, index: number) => ({
               ...row,
-              id: -(Date.now() + index + Math.random() * 1000),
+              id: row.id || `saved_${Date.now()}_${index}`,
               isNew: false,
               isDeleted: false,
             }));

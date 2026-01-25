@@ -40,7 +40,10 @@ export default async function middleware(
 ) {
   // For API routes, run Clerk middleware but skip i18n routing
   if (request.nextUrl.pathname.startsWith('/api/')) {
-    return clerkMiddleware()(request, event);
+    // Explicitly pass context and allow request to proceed
+    return clerkMiddleware((_auth, _req) => {
+      return NextResponse.next();
+    })(request, event);
   }
 
   // Verify the request with Arcjet

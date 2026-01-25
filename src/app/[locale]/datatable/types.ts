@@ -73,7 +73,8 @@ export type ColumnDefinition = {
  */
 export type TableRow = {
   id: string | number;
-} & Record<string, string | number | null | boolean | undefined>;
+  _cellColors?: Record<string, string>;
+} & Record<string, string | number | null | boolean | undefined | Record<string, string>>;
 
 /**
  * Editable row - extends TableRow with editing metadata

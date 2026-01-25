@@ -15,6 +15,9 @@ type TableCellProps = {
   sheets?: Sheet[];
   allSheets?: Sheet[]; // All sheets for autocomplete
   currentSheetId?: string | number; // Current sheet ID for autocomplete
+  onContextMenu: (e: React.MouseEvent, rowId: string | number, columnId: string) => void;
+  backgroundColor?: string;
+  onColorChange: (rowId: string | number, columnId: string, color: string) => void;
 };
 
 export const TableCell = React.memo(({
@@ -30,6 +33,9 @@ export const TableCell = React.memo(({
   sheets = [],
   allSheets = [],
   currentSheetId = '',
+  onContextMenu,
+  backgroundColor,
+  onColorChange,
 }: TableCellProps) => {
   const inputRef = useRef<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(null);
 
@@ -102,16 +108,54 @@ export const TableCell = React.memo(({
 
   if (isDeleted) {
     return (
-      <td className="border-r border-b border-border/30 bg-muted/20 px-6 py-2.5 text-muted-foreground line-through">
+      <td
+        className="border-r border-b border-border/30 px-6 py-2.5 text-muted-foreground line-through"
+        style={{ backgroundColor: backgroundColor ? `${backgroundColor}20` : undefined }} // Dim color for deleted
+        onContextMenu={e => onContextMenu(e, rowId, column.id)}
+        onDragOver={(e) => {
+          e.preventDefault(); // allow dropping
+          e.dataTransfer.dropEffect = 'copy';
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          const color = e.dataTransfer.getData('application/x-cell-color');
+          // Allow empty string for reset
+          if (color !== undefined) {
+            onColorChange(rowId, column.id, color);
+          }
+        }}
+      >
         <span className="text-[13px]">{String(value || '')}</span>
       </td>
     );
   }
 
   if (isEditing) {
+    // Style for editing cell - keep existing logic but allow bg override if needed (usually editing clears custom bg or overlays it)
+    // For now, let's keep editing look standard but maybe show a hint of the color?
+    // Actually, when editing, we usually want clear visibility. Let's strictly use the editing styles but maybe add a border color?
+    // The requirement is "color the cell".
+
+    // We'll wrap the inner input in the td which can have the background color.
+    const editingStyle = { backgroundColor: backgroundColor ? `${backgroundColor}40` : undefined }; // Lighter opacity when editing
+
     if (column.type === 'number') {
       return (
-        <td className="border-r border-b border-border/30 bg-accent/10 px-6 py-2.5">
+        <td
+          className="border-r border-b border-border/30 bg-accent/10 px-6 py-2.5"
+          style={editingStyle}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            const color = e.dataTransfer.getData('application/x-cell-color') || e.dataTransfer.getData('text/plain');
+            if (color !== undefined) {
+              onColorChange(rowId, column.id, color);
+            }
+          }}
+        >
           <input
             ref={inputRef as React.RefObject<HTMLInputElement>}
             type="number"
@@ -129,7 +173,21 @@ export const TableCell = React.memo(({
     // ... (keeping date, dropdown, relation checks)
     if (column.type === 'date') {
       return (
-        <td className="border-r border-b border-zinc-800/30 bg-blue-500/5 px-6 py-2.5">
+        <td
+          className="border-r border-b border-zinc-800/30 bg-blue-500/5 px-6 py-2.5"
+          style={editingStyle}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            const color = e.dataTransfer.getData('application/x-cell-color') || e.dataTransfer.getData('text/plain');
+            if (color !== undefined) {
+              onColorChange(rowId, column.id, color);
+            }
+          }}
+        >
           <input
             ref={inputRef as React.RefObject<HTMLInputElement>}
             type="date"
@@ -145,7 +203,21 @@ export const TableCell = React.memo(({
 
     if (column.type === 'dropdown') {
       return (
-        <td className="border-r border-b border-zinc-800/30 bg-blue-500/5 px-6 py-2.5">
+        <td
+          className="border-r border-b border-zinc-800/30 bg-blue-500/5 px-6 py-2.5"
+          style={editingStyle}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            const color = e.dataTransfer.getData('application/x-cell-color') || e.dataTransfer.getData('text/plain');
+            if (color !== undefined) {
+              onColorChange(rowId, column.id, color);
+            }
+          }}
+        >
           <select
             ref={inputRef as React.RefObject<HTMLSelectElement>}
             value={String(value || '')}
@@ -172,7 +244,21 @@ export const TableCell = React.memo(({
       const displayCol = column.displayColumnId || 'id'; // Fallback
 
       return (
-        <td className="border-r border-b border-zinc-800/30 bg-blue-500/5 px-6 py-2.5">
+        <td
+          className="border-r border-b border-zinc-800/30 bg-blue-500/5 px-6 py-2.5"
+          style={editingStyle}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            const color = e.dataTransfer.getData('application/x-cell-color') || e.dataTransfer.getData('text/plain');
+            if (color !== undefined) {
+              onColorChange(rowId, column.id, color);
+            }
+          }}
+        >
           <select
             ref={inputRef as React.RefObject<HTMLSelectElement>}
             value={String(value || '')}
@@ -198,7 +284,21 @@ export const TableCell = React.memo(({
 
     // Default text input -> Textarea with autocomplete
     return (
-      <td className="border-r border-b border-zinc-800/30 bg-blue-500/5 px-6 py-2.5">
+      <td
+        className="border-r border-b border-zinc-800/30 bg-blue-500/5 px-6 py-2.5"
+        style={editingStyle}
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          const color = e.dataTransfer.getData('application/x-cell-color') || e.dataTransfer.getData('text/plain');
+          if (color !== undefined) {
+            onColorChange(rowId, column.id, color);
+          }
+        }}
+      >
         <div className="relative">
           <textarea
             ref={inputRef as React.RefObject<HTMLTextAreaElement>}
@@ -242,7 +342,27 @@ export const TableCell = React.memo(({
       }`}
       onClick={() => !isColumnReadOnly && onStartEditing(rowId, column.id)}
       onDoubleClick={() => !isColumnReadOnly && onStartEditing(rowId, column.id)}
+      onContextMenu={e => !isColumnReadOnly && onContextMenu(e, rowId, column.id)}
       title={isColumnReadOnly ? `${column.name} is read-only` : undefined}
+      style={{
+        backgroundColor: backgroundColor ? `${backgroundColor}30` : undefined, // 30% opacity for readability
+        boxShadow: backgroundColor ? `inset 0 0 15px ${backgroundColor}10` : undefined, // Subtle inner glow
+      }}
+      onDragOver={(e) => {
+        if (!isColumnReadOnly) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+        }
+      }}
+      onDrop={(e) => {
+        if (!isColumnReadOnly) {
+          e.preventDefault();
+          const color = e.dataTransfer.getData('application/x-cell-color') || e.dataTransfer.getData('text/plain');
+          if (color !== undefined) {
+            onColorChange(rowId, column.id, color);
+          }
+        }
+      }}
     >
       <div className="flex items-center gap-2">
         {isColumnReadOnly && (

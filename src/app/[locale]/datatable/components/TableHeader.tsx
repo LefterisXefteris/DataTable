@@ -1,6 +1,7 @@
 import { AlertCircle, Camera, CheckCircle2, Cloud, Download, LayoutTemplate, Loader2, Mail, MessageCircle, Settings, Sparkles } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { CELL_COLORS } from '../constants/colors';
 
 type TableHeaderProps = {
   hasChanges: boolean;
@@ -15,6 +16,7 @@ type TableHeaderProps = {
   onSendEmail?: () => void;
   onSendWhatsApp?: () => void;
   onOpenTemplates?: () => void;
+  onSelectColor?: (color: string) => void;
 };
 
 export const TableHeader = ({
@@ -28,6 +30,7 @@ export const TableHeader = ({
   onManageColumns,
   onChatToggle,
   onSendEmail,
+  onSendWhatsApp,
   ...props
 }: TableHeaderProps) => {
   return (
@@ -61,6 +64,69 @@ export const TableHeader = ({
               <LayoutTemplate className="mr-2 h-3.5 w-3.5" />
               <span className="hidden text-xs sm:inline">Templates</span>
             </Button>
+          )}
+
+          {props.onSelectColor && (
+            <div className="flex h-8 items-center gap-1.5 rounded-md border border-border bg-muted/20 px-2">
+              <div className="mr-1 text-[10px] font-bold tracking-wider text-muted-foreground uppercase">Colors</div>
+              {CELL_COLORS.map(color => (
+                <div
+                  key={color.name}
+                  role="button"
+                  tabIndex={0}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = 'copy';
+                    e.dataTransfer.setData('text/plain', color.value);
+                    e.dataTransfer.setData('application/x-cell-color', color.value);
+                  }}
+                  onMouseDown={(e) => {
+                    if (e.target === e.currentTarget) {
+                      e.preventDefault();
+                      props.onSelectColor?.(color.value);
+                    }
+                  }}
+                  onClick={() => props.onSelectColor?.(color.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      props.onSelectColor?.(color.value);
+                    }
+                  }}
+                  className="h-4 w-4 shrink-0 cursor-grab rounded-full ring-1 ring-white/10 transition-transform hover:scale-125 focus:outline-none active:cursor-grabbing"
+                  style={{ backgroundColor: color.value }}
+                  title={`${color.name} (Drag to cell)`}
+                />
+              ))}
+              <div className="mx-1 h-4 w-px bg-border/50" />
+              <div
+                role="button"
+                tabIndex={0}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'copy';
+                  e.dataTransfer.setData('text/plain', '');
+                  e.dataTransfer.setData('application/x-cell-color', '');
+                }}
+                onMouseDown={(e) => {
+                  if (e.target === e.currentTarget) {
+                    e.preventDefault();
+                    props.onSelectColor?.('');
+                  }
+                }}
+                onClick={() => props.onSelectColor?.('')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    props.onSelectColor?.('');
+                  }
+                }}
+                className="flex h-4 w-4 shrink-0 cursor-grab items-center justify-center rounded-full border border-white/10 bg-zinc-900 transition-transform hover:scale-125 hover:bg-zinc-800 active:cursor-grabbing"
+                title="Reset (Drag to cell)"
+              >
+                <div className="h-0.5 w-2.5 rotate-45 bg-red-500" />
+              </div>
+            </div>
           )}
 
           {onImageUpload && (
@@ -99,7 +165,7 @@ export const TableHeader = ({
             </Button>
           )}
 
-          {props.onSendWhatsApp && (
+          {onSendWhatsApp && (
             <Button
               variant="outline"
               size="sm"

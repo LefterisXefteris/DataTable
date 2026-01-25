@@ -15,6 +15,8 @@ type TableRowProps = {
   allSheets?: Sheet[]; // All sheets for autocomplete
   currentSheetId?: string | number; // Current sheet ID
   onNavigate: (rowId: string | number, columnId: string, direction: 'next' | 'prev' | 'up' | 'down') => void;
+  onContextMenu: (e: React.MouseEvent, rowId: string | number, columnId: string) => void;
+  onColorChange: (rowId: string | number, columnId: string, color: string) => void;
 };
 
 const TableRowComponent = ({
@@ -30,6 +32,8 @@ const TableRowComponent = ({
   allSheets,
   currentSheetId,
   onNavigate,
+  onContextMenu,
+  onColorChange,
 }: TableRowProps) => {
   return (
     <tr className="group transition-colors hover:bg-muted/40">
@@ -50,6 +54,9 @@ const TableRowComponent = ({
             allSheets={allSheets}
             currentSheetId={currentSheetId}
             onNavigate={direction => onNavigate(row.id, column.id, direction)}
+            onContextMenu={onContextMenu}
+            onColorChange={onColorChange}
+            backgroundColor={row._cellColors?.[column.id]}
           />
         );
       })}
@@ -77,6 +84,8 @@ export const TableRow = React.memo(TableRowComponent, (prevProps, nextProps) => 
       || (prevProps.editingCell?.column !== nextProps.editingCell?.column && nextProps.editingCell?.rowId === nextProps.row.id);
   const isPendingChanged = prevProps.isPending !== nextProps.isPending;
   const isColumnsChanged = prevProps.columns !== nextProps.columns;
+  // Deep compare cell colors if rows are same reference but internal colors changed?
+  // Ideally immutable updates should change row ref context.
 
   return !isRowChanged && !isEditingChanged && !isPendingChanged && !isColumnsChanged;
 });

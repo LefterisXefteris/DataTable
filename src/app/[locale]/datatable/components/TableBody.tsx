@@ -17,6 +17,8 @@ type TableBodyProps = {
   sheets?: Sheet[];
   allSheets?: Sheet[]; // All sheets for autocomplete
   currentSheetId?: string | number; // Current sheet ID
+  onCellContextMenu: (e: React.MouseEvent, rowId: string | number, columnId: string) => void;
+  onColorChange: (rowId: string | number, columnId: string, color: string) => void;
 };
 
 export const TableBody = ({
@@ -33,6 +35,8 @@ export const TableBody = ({
   sheets,
   allSheets,
   currentSheetId,
+  onCellContextMenu,
+  onColorChange,
 }: TableBodyProps) => {
   // Filter out deleted rows - pagination is now handled by parent component
   const visibleRows = rows.filter(r => !r.isDeleted);
@@ -157,6 +161,8 @@ export const TableBody = ({
                   allSheets={allSheets}
                   currentSheetId={currentSheetId}
                   onNavigate={handleCellNavigation}
+                  onContextMenu={onCellContextMenu}
+                  onColorChange={onColorChange}
                 />
               ))
             )}
