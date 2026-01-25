@@ -1,5 +1,5 @@
 import type { EditableRow, EditingCell, TableRow } from '../types';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export const useTableState = (initialData: TableRow[], key?: string | number) => {
   const [rows, setRows] = useState<EditableRow[]>(initialData);
@@ -8,21 +8,17 @@ export const useTableState = (initialData: TableRow[], key?: string | number) =>
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  // Track previous props to detect changes during render
-  const [prevInitialData, setPrevInitialData] = useState(initialData);
-  const [prevKey, setPrevKey] = useState(key);
-
-  // Adjust state during rendering if props change
-  // This avoids cascading renders from useEffect
-  if (initialData !== prevInitialData || key !== prevKey) {
-    setPrevInitialData(initialData);
-    setPrevKey(key);
-    setRows(initialData);
-    setHasChanges(false);
-    setEditingCell(null);
-    setError(null);
-    setSuccess(false);
-  }
+  // Adjust state if props change (using useEffect to avoid render loops)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setRows(initialData);
+      setHasChanges(false);
+      setEditingCell(null);
+      setError(null);
+      setSuccess(false);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [initialData, key]);
 
   const markAsChanged = () => {
     setHasChanges(true);
