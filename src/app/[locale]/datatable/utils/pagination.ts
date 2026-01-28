@@ -10,6 +10,7 @@ export type PaginationSettings = {
   type: PaginationType;
   pageSize: number; // For 'rows' type
   currentPage: number;
+  currentDate?: string; // ISO date string for date-based pagination
   dateColumn?: string; // Which column contains dates (for date-based pagination)
 };
 

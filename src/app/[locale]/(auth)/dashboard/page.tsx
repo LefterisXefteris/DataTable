@@ -91,7 +91,7 @@ export default async function Dashboard() {
       columns: dbSheet.columns || [],
       sheetType: 'custom',
       isCore: false,
-      pagination: { pageSize: 50, currentPage: 1, type: 'none' }, // Default pagination
+      pagination: { pageSize: 50, currentPage: 1, type: 'rows' }, // Default pagination
     };
   });
 

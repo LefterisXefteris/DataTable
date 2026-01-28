@@ -23,6 +23,8 @@
  * - phone: Phone number input
  * - url: URL input with validation
  */
+import type { PaginationSettings } from './utils/pagination';
+
 export type ColumnType = 'text' | 'number' | 'date' | 'dropdown' | 'checkbox' | 'email' | 'phone' | 'url' | 'relation';
 
 /**
@@ -118,7 +120,7 @@ export type EditingCell = {
  * - inventory: Restaurant inventory tracking
  * - custom: User-created sheets with flexible columns
  */
-export type SheetType = 'inventory' | 'custom';
+export type SheetType = 'inventory' | 'custom' | 'calendar';
 
 /**
  * Sheet - represents one tab in the spreadsheet interface
@@ -129,6 +131,7 @@ export type SheetType = 'inventory' | 'custom';
  * @property columns - Column definitions for this sheet
  * @property sheetType - Type identifier
  * @property isCore - If true, sheet is protected (cannot delete/rename)
+ * @property pagination - Pagination settings for this sheet
  *
  * @example
  * {
@@ -148,6 +151,7 @@ export type Sheet = {
   sheetType: SheetType;
   weekStartDate?: string;
   isCore?: boolean;
+  pagination?: PaginationSettings;
 };
 
 // ============================================================================

@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useRef, useState } from 'react';
 
 type ParsedItem = {
+  id: string;
   itemName: string;
   quantity: number;
   unit: string;
@@ -85,10 +86,10 @@ export function ImageUploadModal({ onClose, onConfirm }: ImageUploadModalProps) 
 
           // Handle new response format
           if (data.success && data.data?.items) {
-            setParsedItems(data.data.items);
+            setParsedItems(data.data.items.map((item: any) => ({ ...item, id: crypto.randomUUID() })));
           } else if (data.success && data.items) {
             // Legacy format fallback
-            setParsedItems(data.items);
+            setParsedItems(data.items.map((item: any) => ({ ...item, id: crypto.randomUUID() })));
           } else {
             setError(data.error || 'Failed to process image. Please ensure the image contains business-related inventory data.');
           }
@@ -260,7 +261,7 @@ export function ImageUploadModal({ onClose, onConfirm }: ImageUploadModalProps) 
                     <div className="max-h-64 space-y-2 overflow-y-auto">
                       {parsedItems.map((item, index) => (
                         <div
-                          key={`${item.itemName}-${index}`}
+                          key={item.id}
                           className="flex items-center gap-3 rounded-lg border border-border bg-card/50 p-3"
                         >
                           <div className="grid flex-1 grid-cols-3 gap-3">

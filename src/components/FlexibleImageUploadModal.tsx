@@ -366,7 +366,7 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
                           {extractedData.rows.map((row, rowIndex) => (
                             <tr key={row._id || `row-${rowIndex}`} className="border-b border-border/50">
                               {extractedData.columns.map(col => (
-                                <td key={`cell-${rowIndex}-${col.id}`} className="px-3 py-2">
+                                <td key={`cell-${row._id}-${col.id}`} className="px-3 py-2">
                                   <input
                                     type={col.type === 'number' ? 'number' : 'text'}
                                     value={row[col.id] || ''}

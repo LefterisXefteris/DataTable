@@ -277,7 +277,7 @@ export const DataTableChat = ({
         </SheetHeader>
 
         {/* Messages */}
-        <div className="scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent flex-1 space-y-6 overflow-y-auto px-6 py-6">
+        <div className="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-6 py-6 scrollbar-thumb-zinc-700 scrollbar-track-transparent">
           {messages.map((message) => {
             const isUser = message.role === 'user';
             return (

@@ -149,6 +149,17 @@ export const DEFAULT_COLUMNS: Record<string, ColumnDefinition[]> = {
     createColumn('Last Contact', 'date'),
     createColumn('Notes', 'text'),
   ],
+
+  calendar: [
+    createColumn('Event Title', 'text', { required: true, locked: true }),
+    createColumn('Start Date', 'date', { required: true }),
+    createColumn('End Date', 'date', { required: true }),
+    createColumn('Category', 'dropdown', {
+      options: ['Meeting', 'Call', 'Personal', 'Work', 'Deadline'],
+      defaultValue: 'Meeting',
+    }),
+    createColumn('Description', 'text'),
+  ],
 };
 
 /**

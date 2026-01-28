@@ -1,6 +1,8 @@
 import type { ColumnDefinition, EditableRow, EditingCell } from '../types';
+import type { PaginationSettings } from '../utils/pagination';
 import { useCallback, useEffect, useRef, useTransition } from 'react';
 import { toast } from 'sonner';
+
 import {
   batchUpdateRows,
   createRow,
@@ -16,10 +18,11 @@ type UseTableActionsProps = {
   setError: React.Dispatch<React.SetStateAction<string | null>>;
   setSuccess: React.Dispatch<React.SetStateAction<boolean>>;
   markAsChanged: () => void;
-  sheetType: 'inventory' | 'custom';
+  sheetType: 'inventory' | 'custom' | 'calendar';
   columns: ColumnDefinition[];
   sheetId?: number | string; // For custom sheets
   onSave?: (savedRows: EditableRow[]) => void;
+  pagination?: PaginationSettings;
 };
 
 export const useTableActions = ({
@@ -34,6 +37,7 @@ export const useTableActions = ({
   columns,
   sheetId,
   onSave,
+  pagination,
 }: UseTableActionsProps) => {
   const [isPending, startTransition] = useTransition();
 
@@ -191,7 +195,7 @@ export const useTableActions = ({
               throw new Error(result.error || 'Failed to delete row');
             }
           }
-        } else if (sheetType === 'custom') {
+        } else if (sheetType === 'custom' || sheetType === 'calendar') {
           // Save custom sheet to database via API
           if (!sheetId) {
             setError('Invalid sheet ID for custom sheet.');
@@ -215,6 +219,7 @@ export const useTableActions = ({
             body: JSON.stringify({
               rows: cleanedRows,
               columns,
+              metadata: pagination ? { pagination } : undefined,
             }),
           });
 

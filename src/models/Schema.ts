@@ -51,7 +51,7 @@ export const tableData = pgTable('TableData', {
 
 /**
  * Subscriptions Table
- * Stripe subscription management for SaaS billing + WhatsApp group integration
+ * Stripe subscription management for SaaS billing
  *
  * Plans: 'free', 'basic', 'pro', 'enterprise'
  * Status: 'active', 'inactive', 'canceled', 'past_due'
@@ -133,6 +133,12 @@ export const customSheets = pgTable('CustomSheets', {
     confidence?: number; // AI extraction confidence (0-1)
     source?: string; // 'ai_extraction' | 'manual' | 'import'
     extractedAt?: string;
+    pagination?: {
+      type: 'rows' | 'dates' | 'weeks' | 'months';
+      pageSize: number;
+      dateColumn?: string;
+      currentDate?: string;
+    };
   }>(),
 
   createdAt: timestamp('createdAt').defaultNow().notNull(),

@@ -41,6 +41,11 @@ const TEMPLATES: Template[] = [
     name: 'Payroll Calculator',
     description: 'Calculate staff pay based on Rota shifts.',
   },
+  {
+    id: 'calendar',
+    name: 'Meetings Calendar',
+    description: 'Schedule meetings and events.',
+  },
 ];
 
 type TemplatesModalProps = {

@@ -28,7 +28,7 @@ export function useSubscription() {
       });
   }, []);
 
-  const hasFeature = (feature: 'unlimited_inventory' | 'unlimited_staff' | 'unlimited_bookings' | 'whatsapp' | 'analytics' | 'multi_location'): boolean => {
+  const hasFeature = (feature: 'unlimited_inventory' | 'unlimited_staff' | 'unlimited_bookings' | 'analytics' | 'multi_location'): boolean => {
     if (!subscription) {
       return false;
     }
@@ -42,8 +42,7 @@ export function useSubscription() {
         return ['PRO', 'ENTERPRISE'].includes(plan);
       case 'unlimited_bookings':
         return ['BASIC', 'PRO', 'ENTERPRISE'].includes(plan);
-      case 'whatsapp':
-        return ['BASIC', 'PRO', 'ENTERPRISE'].includes(plan);
+
       case 'analytics':
         return ['PRO', 'ENTERPRISE'].includes(plan);
       case 'multi_location':

@@ -1,4 +1,4 @@
-import { AlertCircle, Camera, CheckCircle2, Cloud, Download, LayoutTemplate, Loader2, Mail, MessageCircle, Settings, Sparkles } from 'lucide-react';
+import { AlertCircle, CalendarDays, Camera, CheckCircle2, Cloud, Download, LayoutTemplate, Loader2, Settings, Slack, Sparkles, Table as TableIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { CELL_COLORS } from '../constants/colors';
@@ -13,10 +13,13 @@ type TableHeaderProps = {
   onImageUpload?: () => void;
   onManageColumns?: () => void;
   onChatToggle?: () => void;
-  onSendEmail?: () => void;
-  onSendWhatsApp?: () => void;
+
   onOpenTemplates?: () => void;
   onSelectColor?: (color: string) => void;
+  onSendSlack?: () => void;
+
+  viewMode?: 'table' | 'calendar';
+  onViewModeChange?: (mode: 'table' | 'calendar') => void;
 };
 
 export const TableHeader = ({
@@ -29,8 +32,7 @@ export const TableHeader = ({
   onImageUpload,
   onManageColumns,
   onChatToggle,
-  onSendEmail,
-  onSendWhatsApp,
+
   ...props
 }: TableHeaderProps) => {
   return (
@@ -42,6 +44,33 @@ export const TableHeader = ({
           </span>
         )}
         <div className={`flex flex-wrap items-center gap-2 ${!hasChanges ? 'ml-auto' : ''}`}>
+          {props.onViewModeChange && props.viewMode && (
+            <div className="mr-2 flex items-center rounded-lg border border-border bg-muted/20 p-1">
+              <button
+                onClick={() => props.onViewModeChange?.('table')}
+                className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                  props.viewMode === 'table'
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                }`}
+              >
+                <TableIcon className="h-3.5 w-3.5" />
+                Table
+              </button>
+              <button
+                onClick={() => props.onViewModeChange?.('calendar')}
+                className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                  props.viewMode === 'calendar'
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                }`}
+              >
+                <CalendarDays className="h-3.5 w-3.5" />
+                Calendar
+              </button>
+            </div>
+          )}
+
           {onManageColumns && (
             <Button
               variant="outline"
@@ -153,31 +182,6 @@ export const TableHeader = ({
             </Button>
           )}
 
-          {onSendEmail && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onSendEmail}
-              className="h-8 border-border bg-muted/20 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-            >
-              <Mail className="mr-2 h-3.5 w-3.5" />
-              <span className="hidden text-xs sm:inline">Send Email</span>
-            </Button>
-          )}
-
-          {onSendWhatsApp && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={e => e.preventDefault()} // Disabled behavior
-              className="h-8 cursor-not-allowed border-border bg-muted/20 text-muted-foreground opacity-50 grayscale"
-              title="Coming Soon"
-            >
-              <MessageCircle className="mr-2 h-3.5 w-3.5" />
-              <span className="hidden text-xs sm:inline">WhatsApp</span>
-            </Button>
-          )}
-
           {onChatToggle && (
             <Button
               variant="outline"
@@ -187,6 +191,18 @@ export const TableHeader = ({
             >
               <Sparkles className="mr-2 h-3.5 w-3.5 text-purple-400" />
               <span className="hidden text-xs sm:inline">AI Chat</span>
+            </Button>
+          )}
+
+          {props.onSendSlack && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={props.onSendSlack}
+              className="h-8 border-border bg-muted/20 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            >
+              <Slack className="mr-2 h-3.5 w-3.5" />
+              <span className="hidden text-xs sm:inline">Slack</span>
             </Button>
           )}
 
