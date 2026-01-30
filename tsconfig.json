@@ -82,7 +82,8 @@
     "node_modules",
     "**/*.spec.ts",
     "**/*.e2e.ts",
-    "commitlint.config.ts"
+    "commitlint.config.ts",
+    "scripts"
   ],
   "include": [
     "next-env.d.ts",
