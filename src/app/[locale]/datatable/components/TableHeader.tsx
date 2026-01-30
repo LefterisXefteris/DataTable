@@ -1,4 +1,4 @@
-import { AlertCircle, CalendarDays, Camera, CheckCircle2, Cloud, Download, LayoutTemplate, Loader2, Settings, Sparkles, Table as TableIcon } from 'lucide-react';
+import { AlertCircle, CalendarDays, Camera, CheckCircle2, Cloud, Download, LayoutTemplate, Loader2, MessageCircle, Settings, Sparkles, Table as TableIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { CELL_COLORS } from '../constants/colors';
@@ -16,6 +16,7 @@ type TableHeaderProps = {
 
   onOpenTemplates?: () => void;
   onSelectColor?: (color: string) => void;
+  onSendWhatsApp?: () => void;
 
   viewMode?: 'table' | 'calendar';
   onViewModeChange?: (mode: 'table' | 'calendar') => void;
@@ -190,6 +191,18 @@ export const TableHeader = ({
             >
               <Sparkles className="mr-2 h-3.5 w-3.5 text-purple-400" />
               <span className="hidden text-xs sm:inline">AI Chat</span>
+            </Button>
+          )}
+
+          {props.onSendWhatsApp && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={props.onSendWhatsApp}
+              className="h-8 border-border bg-muted/20 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            >
+              <MessageCircle className="mr-2 h-3.5 w-3.5" />
+              <span className="hidden text-xs sm:inline">WhatsApp</span>
             </Button>
           )}
 

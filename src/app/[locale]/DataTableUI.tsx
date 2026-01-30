@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { FlexibleImageUploadModal } from '@/components/FlexibleImageUploadModal';
+import { SendWhatsAppModal } from '@/components/SendWhatsAppModal';
 import { TemplatesModal } from '@/components/TemplatesModal';
 import { UnsavedChangesModal } from '@/components/UnsavedChangesModal';
 import { useModal } from '@/hooks/useModal';
@@ -77,6 +78,8 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
   const [pendingSheetId, setPendingSheetId] = useState<number | string | null>(null);
 
   const [showImageUploadModal, setShowImageUploadModal] = useState(false);
+
+  const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
   const [showChatSidebar, setShowChatSidebar] = useState(false);
   const [showTemplatesModal, setShowTemplatesModal] = useState(false);
 
@@ -891,6 +894,14 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
           />
         )}
 
+        {showWhatsAppModal && activeSheet && (
+          <SendWhatsAppModal
+            isOpen={showWhatsAppModal}
+            onCloseAction={() => setShowWhatsAppModal(false)}
+            sheetName={activeSheet.name}
+          />
+        )}
+
         {contextMenu && (
           <CellContextMenu
             x={contextMenu.x}
@@ -942,7 +953,9 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
           onChatToggle={() => setShowChatSidebar(!showChatSidebar)}
           onOpenTemplates={() => setShowTemplatesModal(true)}
           onSelectColor={activeSheet?.sheetType === 'custom' ? handleColorSelect : undefined}
-          onViewModeChange={activeSheet?.sheetType === 'calendar' ? setViewMode : undefined}
+
+          onSendWhatsApp={() => setShowWhatsAppModal(true)}
+          viewMode={activeSheet?.sheetType === 'calendar' ? viewMode : undefined}
         />
 
         {showTemplatesModal && (
