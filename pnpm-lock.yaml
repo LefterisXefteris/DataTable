@@ -171,6 +171,9 @@ importers:
       '@lingual/i18n-check':
         specifier: ^0.8.17
         version: 0.8.17(@vue/compiler-core@3.5.26)
+      '@neondatabase/serverless':
+        specifier: ^1.0.2
+        version: 1.0.2
       '@next/bundle-analyzer':
         specifier: ^16.1.1
         version: 16.1.1
