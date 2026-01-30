@@ -83,7 +83,8 @@
     "**/*.spec.ts",
     "**/*.e2e.ts",
     "commitlint.config.ts",
-    "scripts"
+    "scripts",
+    "vitest.config.mts"
   ],
   "include": [
     "next-env.d.ts",
