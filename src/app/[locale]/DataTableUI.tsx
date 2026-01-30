@@ -8,9 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { FlexibleImageUploadModal } from '@/components/FlexibleImageUploadModal';
-import { SendSlackModal } from '@/components/SendSlackModal';
 import { TemplatesModal } from '@/components/TemplatesModal';
-
 import { UnsavedChangesModal } from '@/components/UnsavedChangesModal';
 import { useModal } from '@/hooks/useModal';
 import { createColumn, createEmptyRow, DEFAULT_COLUMNS, migrateRowData } from '@/lib/sheets/columnManager';
@@ -79,7 +77,6 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
   const [pendingSheetId, setPendingSheetId] = useState<number | string | null>(null);
 
   const [showImageUploadModal, setShowImageUploadModal] = useState(false);
-  const [showSlackModal, setShowSlackModal] = useState(false);
   const [showChatSidebar, setShowChatSidebar] = useState(false);
   const [showTemplatesModal, setShowTemplatesModal] = useState(false);
 
@@ -894,13 +891,6 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
           />
         )}
 
-        {showSlackModal && activeSheet && (
-          <SendSlackModal
-            isOpen={showSlackModal}
-            onCloseAction={() => setShowSlackModal(false)}
-            sheetName={activeSheet.name}
-          />
-        )}
         {contextMenu && (
           <CellContextMenu
             x={contextMenu.x}
@@ -952,8 +942,6 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
           onChatToggle={() => setShowChatSidebar(!showChatSidebar)}
           onOpenTemplates={() => setShowTemplatesModal(true)}
           onSelectColor={activeSheet?.sheetType === 'custom' ? handleColorSelect : undefined}
-          onSendSlack={() => setShowSlackModal(true)}
-          viewMode={activeSheet?.sheetType === 'calendar' ? viewMode : undefined}
           onViewModeChange={activeSheet?.sheetType === 'calendar' ? setViewMode : undefined}
         />
 
