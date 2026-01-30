@@ -18,6 +18,7 @@ type TableCellProps = {
   onContextMenu: (e: React.MouseEvent, rowId: string | number, columnId: string) => void;
   backgroundColor?: string;
   onColorChange: (rowId: string | number, columnId: string, color: string) => void;
+  formula?: string;
 };
 
 export const TableCell = React.memo(({
@@ -36,6 +37,7 @@ export const TableCell = React.memo(({
   onContextMenu,
   backgroundColor,
   onColorChange,
+  formula,
 }: TableCellProps) => {
   const inputRef = useRef<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(null);
 
@@ -158,10 +160,21 @@ export const TableCell = React.memo(({
         >
           <input
             ref={inputRef as React.RefObject<HTMLInputElement>}
-            type="number"
-            value={value as number}
+            // If editing and has formula, show formula. Otherwise show value.
+            // Note: input type="number" might not like formulas starting with =.
+            // We might need to switch type to text if formula.
+            // Actually, for numbers, if we want to support formulas, we must change input type to text temporarily?
+            // Or just allow text input for formulas.
+            // Let's change type to text if it's a formula or we are typing one?
+            // Simple approach: Always use text input if formula exists?
+            // Issue: <input type="number"> validation.
+            // Let's just use type="text" if we detect formula, or maybe always text for simplicity to support formulas?
+            // But we lose constraints.
+            // For now, let's try to handle it.
+            type={formula ? 'text' : 'number'}
+            value={formula || (value as number)}
             onChange={e =>
-              onCellChange(rowId, column.id, Number.parseFloat(e.target.value) || 0)}
+              onCellChange(rowId, column.id, e.target.value)}
             onBlur={onStopEditing}
             onKeyDown={handleKeyDown}
             className="w-full max-w-full border-0 bg-transparent px-0 py-0 text-[13px] text-foreground focus:ring-0 focus:outline-none"

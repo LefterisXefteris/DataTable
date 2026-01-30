@@ -21,7 +21,7 @@ type TableBodyProps = {
   onColorChange: (rowId: string | number, columnId: string, color: string) => void;
 };
 
-export const TableBody = ({
+const TableBodyComponent = ({
   rows,
   columns,
   editingCell,
@@ -163,6 +163,7 @@ export const TableBody = ({
                   onNavigate={handleCellNavigation}
                   onContextMenu={onCellContextMenu}
                   onColorChange={onColorChange}
+                  formulas={row._formulas}
                 />
               ))
             )}
@@ -190,3 +191,5 @@ export const TableBody = ({
     </>
   );
 };
+
+export const TableBody = React.memo(TableBodyComponent);

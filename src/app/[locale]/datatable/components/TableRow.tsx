@@ -17,6 +17,7 @@ type TableRowProps = {
   onNavigate: (rowId: string | number, columnId: string, direction: 'next' | 'prev' | 'up' | 'down') => void;
   onContextMenu: (e: React.MouseEvent, rowId: string | number, columnId: string) => void;
   onColorChange: (rowId: string | number, columnId: string, color: string) => void;
+  formulas?: Record<string, string>;
 };
 
 const TableRowComponent = ({
@@ -34,6 +35,7 @@ const TableRowComponent = ({
   onNavigate,
   onContextMenu,
   onColorChange,
+  formulas,
 }: TableRowProps) => {
   return (
     <tr className="group transition-colors hover:bg-muted/40">
@@ -57,6 +59,7 @@ const TableRowComponent = ({
             onContextMenu={onContextMenu}
             onColorChange={onColorChange}
             backgroundColor={row._cellColors?.[column.id]}
+            formula={formulas?.[column.id]}
           />
         );
       })}

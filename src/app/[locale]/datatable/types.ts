@@ -76,6 +76,7 @@ export type ColumnDefinition = {
 export type TableRow = {
   id: string | number;
   _cellColors?: Record<string, string>;
+  _formulas?: Record<string, string>;
 } & Record<string, string | number | null | boolean | undefined | Record<string, string>>;
 
 /**

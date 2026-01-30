@@ -6,11 +6,7 @@
  */
 
 import type { ColumnDefinition } from '@/models/DynamicSheetSchema';
-import OpenAI from 'openai';
-
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+import { GoogleGenerativeAI } from '@google/generative-ai';
 
 /**
  * Result from AI image extraction
@@ -65,20 +61,42 @@ export async function extractDataFromImage(
 ): Promise<ExtractionResult> {
   try {
     // Check if API key is configured
-    if (!process.env.OPENAI_API_KEY) {
+    if (!process.env.GEMINI_API_KEY) {
       return {
         isBusinessData: false,
-        rejectionReason: 'OpenAI API key is not configured. Please add OPENAI_API_KEY to your .env file.',
+        rejectionReason: 'Gemini API key is not configured. Please add GEMINI_API_KEY to your .env file.',
       };
     }
 
-    // Call OpenAI Vision API with strict instructions
-    const response = await openai.chat.completions.create({
-      model: 'gpt-4o-mini', // Use mini for cost efficiency
-      messages: [
-        {
-          role: 'system',
-          content: `You are a precise tabular data extraction assistant. Your ONLY job is to extract data from TABLES (rows and columns).
+    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+    const model = genAI.getGenerativeModel({
+      model: 'gemini-flash-latest',
+      generationConfig: {
+        responseMimeType: 'application/json',
+        temperature: 0,
+      },
+    });
+
+    // Handle Image Input: Base64 or URL
+    // The previous frontend sends base64 dataUrl: `data:image/jpeg;base64,...`
+    // We need to extract the raw base64 string
+    let base64Data = '';
+    let mimeType = 'image/jpeg';
+
+    if (imageUrl.startsWith('data:')) {
+      const match = imageUrl.match(/^data:([^;]+);base64,(.+)$/);
+      if (match && match[1] && match[2]) {
+        mimeType = match[1];
+        base64Data = match[2];
+      }
+    } else {
+      // Throw error if it's not data URL, as Gemini needs base64 for 'inlineData' usually
+      // unless we use File API which is more complex here.
+      // Assuming client sends data URL as per FlexibleImageUploadModal logic
+      throw new Error('Invalid image format. Must be base64 data URL.');
+    }
+
+    const prompt = `You are a precise tabular data extraction assistant. Your ONLY job is to extract data from TABLES (rows and columns).
 
 CRITICAL RULES - ONLY ACCEPT TABULAR DATA:
 ✅ MUST have CLEAR COLUMNS and ROWS (like a spreadsheet/table)
@@ -87,58 +105,33 @@ CRITICAL RULES - ONLY ACCEPT TABULAR DATA:
 ✅ Must have at least 2 columns and 2 rows
 ✅ Data must be organized in a grid/table format
 
-EXAMPLES OF VALID TABULAR DATA:
-✅ Spreadsheet screenshots (Excel, Google Sheets)
-✅ Handwritten tables with columns and rows
-✅ Printed tables from documents
-✅ Invoice line items in table format
-✅ Restaurant order receipts with item/qty/price columns
-✅ Inventory lists with clear columns (item, quantity, etc.)
-✅ Staff rosters in table format
-✅ Contact lists in table format
-
 REJECT EVERYTHING ELSE:
-❌ Plain text lists (bullet points, numbered lists)
-❌ Paragraphs or sentences
-❌ Single column lists
-❌ Post-it notes with random text
-❌ Photos of objects/people
-❌ Screenshots of chat/messages
-❌ Diagrams or flowcharts
-❌ Anything NOT in table format
-❌ Unstructured text
-❌ Random notes
+❌ Plain text lists, Paragraphs, Sentences, Single column lists, Photos of objects/people, Unstructured text.
 
 STRICT VALIDATION:
-- If you cannot clearly identify COLUMN HEADERS and ROWS in a grid format, REJECT IT
+- If you cannot clearly identify COLUMN HEADERS and ROWS, REJECT IT
 - If data is just a list without columns, REJECT IT
-- If it's just text/notes without tabular structure, REJECT IT
-- If you're unsure whether it's a table, REJECT IT
 
 ANTI-HALLUCINATION RULES (CRITICAL):
 ⚠️ NEVER make up data - only extract what you can CLEARLY SEE in the image
 ⚠️ If a cell is blank/empty, use empty string "" or null - DO NOT invent values
 ⚠️ If text is unclear or illegible, use "[unclear]" - DO NOT guess
-⚠️ If a row is partially visible, only include it if you can read at least 50% of its data
-⚠️ DO NOT add extra rows that aren't in the image
-⚠️ DO NOT complete partial data with assumptions
-⚠️ DO NOT infer patterns to generate data
-⚠️ Extract EXACTLY what you see, nothing more
+⚠️ Extract ALL rows you can clearly see (up to 100 rows maximum)
 
-If the image is NOT tabular data, respond with:
+If the image is NOT tabular data, respond with this JSON:
 {
   "isBusinessData": false,
   "rejectionReason": "Not tabular data - must be a table with columns and rows"
 }
 
-If the image IS tabular data, extract it into this format:
+If the image IS tabular data, extract it into this JSON format:
 {
   "isBusinessData": true,
   "dataType": "inventory|menu|contacts|products|tasks|employees|clients|suppliers|orders|expenses|sales|other",
   "confidence": 0.0-1.0,
   "columns": [
     {
-      "id": "column_id",
+      "id": "column_id_camelCase",
       "name": "Column Name",
       "type": "text|number|date|dropdown|email|phone|url"
     }
@@ -153,78 +146,47 @@ Guidelines:
 - Detect column types intelligently (numbers, dates, emails, etc.)
 - Use clear, descriptive column names based on headers
 - For inventory data, prefer these column IDs: itemName, quantity, unit, status, date, categoryName
-- For other types, use descriptive camelCase IDs (e.g., employeeName, customerEmail, productPrice)
 - Column IDs should be camelCase with no spaces
-- Extract ALL rows you can clearly see (up to 100 rows maximum)
-- Only extract data that is CLEARLY READABLE in the image
-- Always respond with valid JSON
-- Be STRICT - when in doubt, reject it`,
+- Only extract data that is CLEARLY READABLE in the image`;
+
+    const result = await model.generateContent([
+      prompt,
+      {
+        inlineData: {
+          data: base64Data,
+          mimeType,
         },
-        {
-          role: 'user',
-          content: [
-            {
-              type: 'text',
-              text: 'Extract data from this image. CRITICAL RULES:\n1. ONLY accept images with CLEAR TABLE STRUCTURE (columns and rows)\n2. Extract EXACTLY what you see - DO NOT hallucinate or make up data\n3. If cells are empty, leave them empty - DO NOT invent values\n4. If text is unclear, mark as "[unclear]" - DO NOT guess\n5. Extract ALL visible rows (up to 100)\n6. Be precise and accurate - quality over assumptions',
-            },
-            {
-              type: 'image_url',
-              image_url: {
-                url: imageUrl,
-                detail: 'high', // Use high detail for accurate extraction
-              },
-            },
-          ],
-        },
-      ],
-      max_tokens: 4000, // Allow more tokens for large tables (up to 100 rows)
-      temperature: 0, // Zero temperature for maximum consistency and accuracy
-      response_format: { type: 'json_object' }, // Force JSON response
-    });
+      },
+    ]);
 
-    // Parse the response
-    const content = response.choices[0]?.message?.content;
-    if (!content) {
-      throw new Error('No response from AI');
-    }
-
-    // Clean the content (remove markdown code blocks if present)
-    let cleanContent = content.trim();
-
-    // Remove markdown code blocks
-    cleanContent = cleanContent.replace(/```json\n?/g, '').replace(/```\n?/g, '');
+    const responseText = result.response.text();
 
     // Parse JSON
-    let result: ExtractionResult;
+    let parsedResult: ExtractionResult;
     try {
-      result = JSON.parse(cleanContent);
+      parsedResult = JSON.parse(responseText);
     } catch {
-      console.error('Failed to parse AI response:', cleanContent);
+      console.error('Failed to parse AI response:', responseText);
       throw new Error('AI returned invalid JSON format');
     }
 
     // Validate the response
-    if (!result.isBusinessData) {
+    if (!parsedResult.isBusinessData) {
       return {
         isBusinessData: false,
-        rejectionReason: result.rejectionReason || 'Not business data',
+        rejectionReason: parsedResult.rejectionReason || 'Not business data',
       };
     }
 
     // Additional validation
-    if (!result.columns || !result.rows || result.rows.length === 0) {
+    if (!parsedResult.columns || !parsedResult.rows || parsedResult.rows.length === 0) {
       return {
         isBusinessData: false,
         rejectionReason: 'No valid data could be extracted from the image',
       };
     }
 
-    // Limit rows to prevent abuse (redundant check)
-    if (result.rows.length > 100) {
-      result.rows = result.rows.slice(0, 100);
-    }
-
-    return result;
+    return parsedResult;
   } catch (error) {
     console.error('Error extracting data from image:', error);
 

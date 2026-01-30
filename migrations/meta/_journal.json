@@ -5,24 +5,9 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1745518076143,
-      "tag": "0000_init-db",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1745518076144,
-      "tag": "0001_add_custom_sheets",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1745518076145,
-      "tag": "0002_drop_bookings_table",
+      "when": 1769733848831,
+      "tag": "0000_rare_kate_bishop",
       "breakpoints": true
     }
-
   ]
 }

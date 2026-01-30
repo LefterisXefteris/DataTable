@@ -18,6 +18,7 @@ import { TableBody, TableColumnHeaders, TableHeader } from './datatable/componen
 import { CellContextMenu } from './datatable/components/CellContextMenu'; // Import Context Menu
 import { PaginationControls } from './datatable/components/PaginationControls';
 import { useTableActions, useTableState } from './datatable/hooks';
+import { useAiActionHandler } from './datatable/hooks/useAiActionHandler';
 import { DEFAULT_PAGINATION, filterRowsByDateRange, getDateRange, paginateRows } from './datatable/utils/pagination';
 
 export { type TableRow } from './datatable/types';
@@ -153,6 +154,84 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
 
   // CRITICAL: Use FULL sheet data for state management to prevent data loss
   const state = useTableState(activeSheet?.data || EMPTY_ROWS, activeSheetId);
+
+  const handleSaveColumns = (newColumns: ColumnDefinition[], rowsToPreserve?: any[]) => {
+    if (!activeSheet) {
+      return;
+    }
+    setSheets(prevSheets => prevSheets.map((sheet) => {
+      if (sheet.id === activeSheetId) {
+        const sourceRows = rowsToPreserve || sheet.data;
+        const migratedData: TableRow[] = sourceRows.map((row) => {
+          const migratedRow = migrateRowData(row, newColumns);
+          return {
+            ...migratedRow,
+            id: row.id,
+          } as TableRow;
+        });
+        return {
+          ...sheet,
+          columns: newColumns,
+          data: migratedData,
+        };
+      }
+      return sheet;
+    }));
+
+    if (activeSheet.sheetType === 'custom') {
+      const savePayload: any = { columns: newColumns };
+      if (rowsToPreserve) {
+        const cleanedRows = rowsToPreserve
+          .filter(r => !r.isDeleted)
+          .map(({ id, isNew, isDeleted, ...rest }) => rest);
+        savePayload.rows = cleanedRows;
+      }
+
+      fetch(`/api/custom-sheets/${activeSheet.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(savePayload),
+      }).catch((err) => {
+        console.error('Failed to save columns:', err);
+      });
+    }
+
+    state.setHasChanges(true);
+  };
+
+  const handleColumnTypeChange = (columnId: string, newType: any) => {
+    if (!activeSheet) {
+      return;
+    }
+    const updatedColumns = activeSheet.columns.map(col =>
+      col.id === columnId ? { ...col, type: newType } : col,
+    );
+
+    setSheets(prev => prev.map(s =>
+      s.id === activeSheetId ? { ...s, columns: updatedColumns } : s,
+    ));
+
+    handleSaveColumns(updatedColumns);
+    toast.success(`Column type auto-detected: ${newType}`);
+  };
+
+  const handleColumnNameChange = (columnId: string, newName: string) => {
+    if (!activeSheet || !newName.trim()) {
+      return;
+    }
+
+    const updatedColumns = activeSheet.columns.map(col =>
+      col.id === columnId ? { ...col, name: newName.trim() } : col,
+    );
+
+    setSheets(prev => prev.map(s =>
+      s.id === activeSheetId ? { ...s, columns: updatedColumns } : s,
+    ));
+
+    handleSaveColumns(updatedColumns);
+    toast.success('Column renamed');
+  };
+
   const actions = useTableActions({
     rows: state.rows,
     setRows: state.setRows,
@@ -167,6 +246,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
     sheetId: activeSheet?.sheetType === 'custom' ? activeSheet.id : undefined,
     onSave: handleSaveSuccess,
     pagination: paginationSettings,
+    onColumnTypeChange: handleColumnTypeChange,
   });
 
   // Warn about unsaved changes on page refresh/close
@@ -663,58 +743,14 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
     XLSX.writeFile(wb, fileName);
   };
 
-  const handleSaveColumns = (newColumns: ColumnDefinition[], rowsToPreserve?: any[]) => {
-    if (!activeSheet) {
-      return;
-    }
-    // Update the sheet with new columns
-    setSheets(prevSheets => prevSheets.map((sheet) => {
-      if (sheet.id === activeSheetId) {
-        // Use rowsToPreserve if provided (from AI actions), otherwise migrate existing sheet.data
-        const sourceRows = rowsToPreserve || sheet.data;
-
-        // Migrate existing data to match new column structure
-        const migratedData: TableRow[] = sourceRows.map((row) => {
-          const migratedRow = migrateRowData(row, newColumns);
-          return {
-            ...migratedRow,
-            id: row.id, // Preserve the ID
-          } as TableRow;
-        });
-        return {
-          ...sheet,
-          columns: newColumns,
-          data: migratedData,
-        };
-      }
-      return sheet;
-    }));
-
-    // For custom sheets, save columns AND rows if rowsToPreserve was provided
-    if (activeSheet.sheetType === 'custom') {
-      const savePayload: any = { columns: newColumns };
-
-      // If we have rows to preserve, include them in the save
-      if (rowsToPreserve) {
-        // Clean rows for API (remove internal properties)
-        const cleanedRows = rowsToPreserve
-          .filter(r => !r.isDeleted)
-          .map(({ id, isNew, isDeleted, ...rest }) => rest);
-        savePayload.rows = cleanedRows;
-      }
-
-      fetch(`/api/custom-sheets/${activeSheet.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(savePayload),
-      }).catch((err) => {
-        console.error('Failed to save columns:', err);
-      });
-    }
-
-    // Mark as changed (still useful for row syncing/UI state)
-    state.setHasChanges(true);
-  };
+  const { handleAction } = useAiActionHandler({
+    activeSheet,
+    sheets,
+    setSheets,
+    setActiveSheetId,
+    tableState: state,
+    handleSaveColumns,
+  });
 
   // Pagination handlers
   const handlePaginationSettingsChange = (newSettings: PaginationSettings) => {
@@ -901,212 +937,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
           activeSheetData={fullSheetData}
           activeSheetColumns={activeSheet.columns}
           activeSheetId={activeSheet.id}
-          onAction={(actionOrActions: any) => {
-            const actions = Array.isArray(actionOrActions) ? actionOrActions : [actionOrActions];
-
-            let currentColumns = [...(Array.isArray(activeSheet.columns) ? activeSheet.columns : [])];
-            let currentRows = [...state.rows];
-            let columnsChanged = false;
-            let rowsChanged = false;
-
-            for (const action of actions) {
-              // --- Set Columns ---
-              if (action.type === 'set_columns') {
-                const { columns } = action.data;
-                if (columns && Array.isArray(columns)) {
-                  const newColumns: ColumnDefinition[] = columns.map((col: any) => ({
-                    id: col.id || col.name.toLowerCase().replace(/[^a-z0-9]/g, ''),
-                    name: col.name,
-                    type: col.type || 'text',
-                    options: col.options,
-                  }));
-                  currentColumns = newColumns;
-                  columnsChanged = true;
-
-                  // If columns change, we should probably reset rows or migrate them.
-                  // For "set_columns" (transform), usually implies a fresh start or specific structure.
-                  // Assuming migrate logic will happen in handleSaveColumns, but for local state
-                  // we'll keep current rows unless explicit add_row follows?
-                  // Actually, if set_columns is used, typically rows should be cleared or re-mapped.
-                  // But for now let's keep them and let add_row append.
-                  // To be safe, if set_columns is called, we might want to preserve IDs but migration logic is complex locally.
-                  // Let's rely on handleSaveColumns to do the heavy lifting for existing rows,
-                  // but for NEW rows added in this batch, we use the NEW columns.
-                }
-              }
-
-              // --- Add Row ---
-              // --- Add Row ---
-              if (action.type === 'add_row') {
-                const rawData = action.data || {};
-                const normalizedData: any = {};
-
-                // Normalize keys and check for missing columns
-                Object.keys(rawData).forEach((key) => {
-                  const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
-                  normalizedData[normalizedKey] = rawData[key];
-
-                  // Check if column exists, if not create it
-                  if (!currentColumns.some(c => c.id === normalizedKey)) {
-                    currentColumns.push({
-                      id: normalizedKey,
-                      name: key.charAt(0).toUpperCase() + key.slice(1), // Capitalize first letter
-                      type: 'text',
-                    });
-                    columnsChanged = true;
-                  }
-                });
-
-                const newRow = {
-                  id: Date.now() + Math.random(), // Ensure unique IDs in batch
-                  isNew: true,
-                  ...normalizedData,
-                } as any;
-
-                // Ensure all columns exist and set defaults
-                currentColumns.forEach((col) => {
-                  const colId = col.id;
-                  if (newRow[colId] === undefined) {
-                    // Set date columns to current date by default
-                    if (col.type === 'date') {
-                      newRow[colId] = new Date().toISOString().split('T')[0];
-                    } else {
-                      newRow[colId] = '';
-                    }
-                  }
-                });
-
-                currentRows.push(newRow);
-                rowsChanged = true;
-              }
-
-              // --- Update Row ---
-              if (action.type === 'update_row') {
-                const { rowId, updates } = action.data;
-                if (rowId && updates) {
-                  currentRows = currentRows.map(row => (
-                    row.id === rowId ? { ...row, ...updates } : row
-                  ));
-                  rowsChanged = true;
-                }
-              }
-
-              // --- Bulk Update ---
-              if (action.type === 'bulk_update') {
-                const { updates, rowIds } = action.data;
-                if (updates) {
-                  currentRows = currentRows.map((row) => {
-                    if (rowIds && Array.isArray(rowIds) && !rowIds.includes(row.id)) {
-                      return row;
-                    }
-                    if (row.isDeleted) {
-                      return row;
-                    }
-                    return { ...row, ...updates };
-                  });
-                  rowsChanged = true;
-                }
-              }
-
-              // --- Add Column ---
-              if (action.type === 'add_column') {
-                const { name, type } = action.data;
-                const newColId = name.toLowerCase().replace(/[^a-z0-9]/g, '');
-                if (!currentColumns.some(c => c.id === newColId)) {
-                  currentColumns.push({
-                    id: newColId,
-                    name,
-                    type: type || 'text',
-                  });
-                  columnsChanged = true;
-                }
-              }
-
-              // --- Delete Row ---
-              if (action.type === 'delete_row') {
-                const { rowId } = action.data;
-                if (rowId) {
-                  currentRows = currentRows.filter(r => r.id !== rowId);
-                  rowsChanged = true;
-                }
-              }
-
-              // --- Delete Column ---
-              if (action.type === 'delete_column') {
-                const { columnId } = action.data;
-                if (columnId) {
-                  currentColumns = currentColumns.filter(c => c.id !== columnId);
-                  columnsChanged = true;
-                }
-              }
-
-              // --- Create Sheet ---
-              if (action.type === 'create_sheet') {
-                // Async creation - handle separately or fire and forget
-                (async () => {
-                  const sheetName = action.data?.name || 'New AI Sheet';
-                  if (sheetName.toLowerCase() === activeSheet.name.toLowerCase()) {
-                    return;
-                  }
-                  const columns = action.data?.columns || DEFAULT_COLUMNS;
-                  try {
-                    const response = await fetch('/api/custom-sheets', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        sheetName,
-                        sheetType: 'custom',
-                        columns,
-                        rows: [],
-                        metadata: { source: 'ai_chat', createdAt: new Date().toISOString() },
-                      }),
-                    });
-                    if (response.ok) {
-                      const result = await response.json();
-                      const savedSheet = result.data;
-                      const sheetId = typeof savedSheet.id === 'string' ? Number.parseInt(savedSheet.id, 10) : savedSheet.id;
-
-                      const newSheet: Sheet = {
-                        id: sheetId,
-                        name: savedSheet.sheetName,
-                        data: [],
-                        columns: savedSheet.columns,
-                        sheetType: 'custom',
-                        isCore: false,
-                        pagination: DEFAULT_PAGINATION,
-                      };
-                      setSheets(prev => [...prev, newSheet]);
-                      setActiveSheetId(sheetId);
-                    }
-                  } catch (e) {
-                    console.error(e);
-                  }
-                })();
-              }
-            }
-
-            // Apply Batch Updates
-            if (columnsChanged) {
-              // Pass currentRows to preserve AI-modified data
-              handleSaveColumns(currentColumns, currentRows);
-            }
-
-            if (rowsChanged) {
-              state.setRows(currentRows);
-              state.markAsChanged();
-
-              // If columns also changed, handleSaveColumns already updated sheets state with new rows
-              // If only rows changed, update sheets state to persist through any resets
-              if (!columnsChanged) {
-                setSheets(prev => prev.map((s) => {
-                  if (s.id === activeSheetId) {
-                    return { ...s, data: currentRows };
-                  }
-                  return s;
-                }));
-              }
-            }
-          }}
+          onAction={handleAction}
         />
 
         <TableHeader
@@ -1876,6 +1707,8 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                       <TableColumnHeaders
                         columns={activeSheet.columns}
                         onAddColumn={activeSheet.sheetType === 'custom' ? columnManagerModal.open : undefined}
+                        onColumnTypeChange={activeSheet.sheetType === 'custom' ? handleColumnTypeChange : undefined}
+                        onColumnNameChange={activeSheet.sheetType === 'custom' ? handleColumnNameChange : undefined}
                       />
                       <TableBody
                         rows={displayRows}

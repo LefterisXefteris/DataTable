@@ -1,4 +1,4 @@
-import type { ColumnDefinition, EditableRow, EditingCell } from '../types';
+import type { ColumnDefinition, ColumnType, EditableRow, EditingCell } from '../types';
 import type { PaginationSettings } from '../utils/pagination';
 import { useCallback, useEffect, useRef, useTransition } from 'react';
 import { toast } from 'sonner';
@@ -8,6 +8,8 @@ import {
   createRow,
   deleteRow,
 } from '../../DataTable';
+import { FormulaEngine } from '../utils/FormulaEngine';
+import { inferColumnType } from '../utils/inference';
 
 type UseTableActionsProps = {
   rows: EditableRow[];
@@ -23,6 +25,7 @@ type UseTableActionsProps = {
   sheetId?: number | string; // For custom sheets
   onSave?: (savedRows: EditableRow[]) => void;
   pagination?: PaginationSettings;
+  onColumnTypeChange?: (columnId: string, newType: ColumnType) => void;
 };
 
 export const useTableActions = ({
@@ -38,6 +41,7 @@ export const useTableActions = ({
   sheetId,
   onSave,
   pagination,
+  onColumnTypeChange,
 }: UseTableActionsProps) => {
   const [isPending, startTransition] = useTransition();
 
@@ -60,14 +64,68 @@ export const useTableActions = ({
     const isDeletion = (value === '' || value === null || value === undefined)
       && (previousValue !== '' && previousValue !== null && previousValue !== undefined);
 
-    setRows(prevRows =>
-      prevRows.map((row) => {
+    // FORMULA LOGIC
+    const isFormula = typeof value === 'string' && value.startsWith('=');
+
+    setRows((prevRows) => {
+      // 1. First Pass: Update the changed cell
+      const updatedRows = prevRows.map((row) => {
         if (row.id === rowId) {
-          return { ...row, [column]: value };
+          const newRow = { ...row };
+
+          if (isFormula) {
+            // If it's a formula, store it and temporarily set value to loading/calc
+            if (!newRow._formulas) {
+              newRow._formulas = {};
+            }
+            newRow._formulas[column] = value;
+            // Value will be calculated in 2nd pass
+            newRow[column] = value; // Temporary, or maybe keep raw formula if calc fails?
+          } else {
+            // Normal value
+            newRow[column] = value;
+            // Clear formula if it existed
+            if (newRow._formulas && newRow._formulas[column]) {
+              delete newRow._formulas[column];
+            }
+          }
+          return newRow;
         }
         return row;
-      }),
-    );
+      });
+
+      // 2. Second Pass: Re-calculate ALL formulas (to handle dependencies)
+      // We lazily import/instantiate FormulaEngine to avoid overhead on every render if possible
+      // But for now, we'll just do it here.
+      // Ideally FormulaEngine should be a ref that persists.
+
+      const engine = new FormulaEngine(updatedRows, columns);
+
+      // Iterate and recalculate
+      const calculatedRows = updatedRows.map((row) => {
+        if (!row._formulas) {
+          return row;
+        }
+
+        const formulas = row._formulas; // formulas is Record<string, string>
+        const hasFormulas = Object.keys(formulas).length > 0;
+
+        if (!hasFormulas) {
+          return row;
+        }
+
+        const calculatedRow = { ...row };
+        Object.entries(formulas).forEach(([colId, formula]) => {
+          const result = engine.evaluate(formula);
+          calculatedRow[colId] = result;
+        });
+
+        return calculatedRow;
+      });
+
+      return calculatedRows;
+    });
+
     markAsChanged();
 
     if (isDeletion) {
@@ -90,11 +148,21 @@ export const useTableActions = ({
         duration: 5000,
       });
     }
-  }, [setRows, markAsChanged]);
+
+    // Auto-detect column type if currently 'text' (only for custom sheets)
+    if (sheetType === 'custom' && onColumnTypeChange) {
+      const colDef = columns.find(c => c.id === column);
+      if (colDef && colDef.type === 'text') {
+        const inferred = inferColumnType(value);
+        if (inferred && inferred !== 'text') {
+          onColumnTypeChange(column, inferred);
+        }
+      }
+    }
+  }, [setRows, markAsChanged, columns, sheetType, onColumnTypeChange]);
 
   // Start editing a cell
   const startEditing = useCallback((rowId: string | number, column: string) => {
-    // Modified to allow editing of itemName even if not new
     setEditingCell({ rowId, column });
   }, [setEditingCell]);
 
