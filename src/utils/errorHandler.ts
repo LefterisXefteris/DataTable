@@ -146,3 +146,59 @@ export function isSuccess<T>(response: ApiResponse<T>): response is SuccessRespo
 export function isError<T>(response: ApiResponse<T>): response is ErrorResponse {
   return response.success === false;
 }
+
+/**
+ * Safe error messages that can be shown to users
+ */
+const SAFE_ERROR_PATTERNS = [
+  'Unauthorized',
+  'Not found',
+  'Invalid',
+  'Missing required',
+  'Validation failed',
+  'Rate limit',
+  'already exists',
+  'not allowed',
+  'subscription required',
+  'limit reached',
+];
+
+/**
+ * Sanitizes an error message to prevent leaking internal details.
+ * Only returns the message if it matches known safe patterns.
+ *
+ * @param err - The error to sanitize
+ * @param fallbackMessage - Message to return if error is not safe (default: 'An error occurred')
+ * @returns Safe error message
+ *
+ * @example
+ * ```ts
+ * catch (err) {
+ *   return NextResponse.json(
+ *     error(sanitizeError(err, 'Failed to fetch data')),
+ *     { status: 500 }
+ *   );
+ * }
+ * ```
+ */
+export function sanitizeError(
+  err: unknown,
+  fallbackMessage = 'An error occurred',
+): string {
+  const message = err instanceof Error ? err.message : String(err);
+
+  // Check if the message contains any safe patterns
+  const isSafe = SAFE_ERROR_PATTERNS.some(pattern =>
+    message.toLowerCase().includes(pattern.toLowerCase()),
+  );
+
+  if (isSafe) {
+    // Remove any file paths or stack traces
+    return message.split('\n')[0]?.trim() || fallbackMessage;
+  }
+
+  // Log the actual error for debugging (server-side only)
+  console.error('[Sanitized Error]', err);
+
+  return fallbackMessage;
+}

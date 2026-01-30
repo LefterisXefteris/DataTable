@@ -13,8 +13,9 @@ import { NextResponse } from 'next/server';
 // Import our new Graph
 import { runAgent } from '@/lib/ai/agent';
 import { db } from '@/libs/DB';
+import { checkRateLimit, RATE_LIMITS } from '@/middleware/rateLimit';
 import { chatMessages, subscriptions } from '@/models/Schema';
-import { error, success } from '@/utils/errorHandler';
+import { error, sanitizeError, success } from '@/utils/errorHandler';
 
 export async function POST(req: Request) {
   try {
@@ -24,6 +25,21 @@ export async function POST(req: Request) {
       return NextResponse.json(
         error('Unauthorized'),
         { status: 401 },
+      );
+    }
+
+    // Rate limiting - 10 requests per minute
+    const rateLimitResult = checkRateLimit(`ai_chat:${userId}`, RATE_LIMITS.AI_CHAT);
+    if (!rateLimitResult.success) {
+      return NextResponse.json(
+        error(`Rate limit exceeded. Try again in ${rateLimitResult.retryAfterSeconds} seconds.`),
+        {
+          status: 429,
+          headers: {
+            'Retry-After': String(rateLimitResult.retryAfterSeconds),
+            'X-RateLimit-Remaining': '0',
+          },
+        },
       );
     }
 
@@ -248,10 +264,10 @@ export async function POST(req: Request) {
       message: assistantMessage.trim(),
       actions,
     }));
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('AI Chat error:', err);
     return NextResponse.json(
-      error(err.message || 'Failed to process chat request'),
+      error(sanitizeError(err, 'Failed to process chat request')),
       { status: 500 },
     );
   }

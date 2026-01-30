@@ -110,8 +110,8 @@ export const TableColumnHeaders = ({
   return (
     <>
       <colgroup>
-        {(Array.isArray(columns) ? columns : []).map(column => (
-          <col key={column.id} className={getColumnWidth(column)} />
+        {(Array.isArray(columns) ? columns : []).map((column, index) => (
+          <col key={column.id || `col-${index}`} className={getColumnWidth(column)} />
         ))}
         <col className="w-32" />
         {/* Actions column */}
@@ -120,7 +120,7 @@ export const TableColumnHeaders = ({
         <tr className="border-b border-border">
           {(Array.isArray(columns) ? columns : []).map((column, index) => (
             <th
-              key={column.id}
+              key={column.id || `th-${index}`}
               className="border-r border-border/30 bg-muted/50 px-2 py-3 text-left focus:ring-2 focus:ring-primary/20 focus:outline-none focus:ring-inset"
               tabIndex={0}
               onKeyDown={(e) => {

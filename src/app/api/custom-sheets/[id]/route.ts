@@ -12,7 +12,8 @@ import { NextResponse } from 'next/server';
 import { db } from '@/libs/DB';
 import { chatMessages, customSheets } from '@/models/Schema';
 import { CACHE_HEADERS } from '@/utils/cache';
-import { error, success } from '@/utils/errorHandler';
+import { error, sanitizeError, success } from '@/utils/errorHandler';
+import { updateSheetSchema, validateBody } from '@/utils/validators';
 
 // Enable caching for GET requests - revalidate every 2 minutes
 // export const revalidate = CACHE_TIMES.SHORT;
@@ -62,10 +63,10 @@ export async function GET(
     return NextResponse.json(success(sheet), {
       headers: CACHE_HEADERS.SHORT,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Error fetching custom sheet:', err);
     return NextResponse.json(
-      error(err.message || 'Failed to fetch custom sheet'),
+      error(sanitizeError(err, 'Failed to fetch custom sheet')),
       { status: 500 },
     );
   }
@@ -96,27 +97,29 @@ export async function PATCH(
     }
 
     const body = await req.json();
-    const { sheetName, sheetType, columns, rows, metadata } = body;
+
+    // Validate request body
+    const validated = validateBody(body, updateSheetSchema);
 
     // Build update object (only update provided fields)
-    const updateData: any = {
+    const updateData: Record<string, unknown> = {
       updatedAt: new Date(),
     };
 
-    if (sheetName !== undefined) {
-      updateData.sheetName = sheetName;
+    if (validated.sheetName !== undefined) {
+      updateData.sheetName = validated.sheetName;
     }
-    if (sheetType !== undefined) {
-      updateData.sheetType = sheetType;
+    if (validated.sheetType !== undefined) {
+      updateData.sheetType = validated.sheetType;
     }
-    if (columns !== undefined) {
-      updateData.columns = columns;
+    if (validated.columns !== undefined) {
+      updateData.columns = validated.columns;
     }
-    if (rows !== undefined) {
-      updateData.rows = rows;
+    if (validated.rows !== undefined) {
+      updateData.rows = validated.rows;
     }
-    if (metadata !== undefined) {
-      updateData.metadata = metadata;
+    if (validated.metadata !== undefined) {
+      updateData.metadata = validated.metadata;
     }
 
     const [updatedSheet] = await db
@@ -143,11 +146,11 @@ export async function PATCH(
     revalidatePath(`/api/custom-sheets/${sheetId}`);
 
     return NextResponse.json(success(updatedSheet));
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Error updating custom sheet:', err);
     return NextResponse.json(
-      error(err.message || 'Failed to update custom sheet'),
-      { status: 500 },
+      error(sanitizeError(err, 'Failed to update custom sheet')),
+      { status: err instanceof Error && err.message.includes('Validation') ? 400 : 500 },
     );
   }
 }

@@ -10,9 +10,11 @@ import { desc, eq, inArray } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { NextResponse } from 'next/server';
 import { db } from '@/libs/DB';
+import { checkRateLimit, RATE_LIMITS } from '@/middleware/rateLimit';
 import { customSheets, teamMembers } from '@/models/Schema';
 import { CACHE_HEADERS } from '@/utils/cache';
-import { error, success } from '@/utils/errorHandler';
+import { error, sanitizeError, success } from '@/utils/errorHandler';
+import { createSheetSchema, validateBody } from '@/utils/validators';
 
 // Enable caching for this route - revalidate every 2 minutes
 // export const revalidate = CACHE_TIMES.SHORT;
@@ -29,19 +31,19 @@ export async function GET() {
       );
     }
 
-    // Get user's own sheets
-    const ownSheets = await db
-      .select()
-      .from(customSheets)
-      .where(eq(customSheets.userId, userId))
-      .orderBy(desc(customSheets.createdAt));
-
-    // Check if user is in a team
-    const membership = await db
-      .select()
-      .from(teamMembers)
-      .where(eq(teamMembers.userId, userId))
-      .limit(1);
+    // Parallelize: Get user's sheets and team membership simultaneously
+    const [ownSheets, membership] = await Promise.all([
+      db
+        .select()
+        .from(customSheets)
+        .where(eq(customSheets.userId, userId))
+        .orderBy(desc(customSheets.createdAt)),
+      db
+        .select()
+        .from(teamMembers)
+        .where(eq(teamMembers.userId, userId))
+        .limit(1),
+    ]);
 
     if (membership[0]) {
       // Get all team member IDs
@@ -85,10 +87,10 @@ export async function GET() {
     return NextResponse.json(success(ownSheets.map(s => ({ ...s, isTeamSheet: false }))), {
       headers: CACHE_HEADERS.SHORT,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Error fetching custom sheets:', err);
     return NextResponse.json(
-      error(err.message || 'Failed to fetch custom sheets'),
+      error(sanitizeError(err, 'Failed to fetch custom sheets')),
       { status: 500 },
     );
   }
@@ -106,16 +108,25 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = await req.json();
-    const { sheetName, sheetType, columns, rows, metadata } = body;
-
-    // Only sheetName is required - columns and rows can be empty arrays for a blank sheet
-    if (!sheetName) {
+    // Rate limiting
+    const rateLimitResult = checkRateLimit(`sheet_create:${userId}`, RATE_LIMITS.SHEET_CREATE);
+    if (!rateLimitResult.success) {
       return NextResponse.json(
-        error('Missing required field: sheetName'),
-        { status: 400 },
+        error(`Rate limit exceeded. Try again in ${rateLimitResult.retryAfterSeconds} seconds.`),
+        {
+          status: 429,
+          headers: {
+            'Retry-After': String(rateLimitResult.retryAfterSeconds),
+            'X-RateLimit-Remaining': '0',
+          },
+        },
       );
     }
+
+    const body = await req.json();
+
+    // Validate request body
+    const { sheetName, sheetType, columns, rows, metadata } = validateBody(body, createSheetSchema);
 
     const [newSheet] = await db
       .insert(customSheets)
@@ -134,11 +145,11 @@ export async function POST(req: Request) {
     revalidatePath('/api/custom-sheets');
 
     return NextResponse.json(success(newSheet), { status: 201 });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Error creating custom sheet:', err);
     return NextResponse.json(
-      error(err.message || 'Failed to create custom sheet'),
-      { status: 500 },
+      error(sanitizeError(err, 'Failed to create custom sheet')),
+      { status: err instanceof Error && err.message.includes('Validation') ? 400 : 500 },
     );
   }
 }

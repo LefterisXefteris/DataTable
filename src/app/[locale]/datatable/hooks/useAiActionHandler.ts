@@ -235,7 +235,27 @@ export const useAiActionHandler = ({
           if (sheetName.toLowerCase() === activeSheet.name.toLowerCase()) {
             return;
           }
-          const columns = action.data?.columns || DEFAULT_COLUMNS;
+
+          let columns: ColumnDefinition[] = [];
+
+          const rawColumns = action.data?.columns;
+
+          // 1. If columns is a string, check if it matches a template key
+          if (typeof rawColumns === 'string' && DEFAULT_COLUMNS[rawColumns]) {
+            columns = DEFAULT_COLUMNS[rawColumns];
+          } else if (Array.isArray(rawColumns)) {
+            // 2. If columns is an array, validate and generate IDs
+            columns = rawColumns.map((col: any) => ({
+              id: col.id || col.name.toLowerCase().replace(/[^a-z0-9]/g, ''),
+              name: col.name,
+              type: col.type || 'text',
+              options: col.options,
+            }));
+          } else {
+            // 3. Fallback to custom default
+            columns = DEFAULT_COLUMNS.custom ?? [];
+          }
+
           try {
             const response = await fetch('/api/custom-sheets', {
               method: 'POST',
@@ -257,7 +277,7 @@ export const useAiActionHandler = ({
                 id: sheetId,
                 name: savedSheet.sheetName,
                 data: [],
-                columns: savedSheet.columns,
+                columns: savedSheet.columns || columns,
                 sheetType: 'custom',
                 isCore: false,
                 pagination: DEFAULT_PAGINATION,

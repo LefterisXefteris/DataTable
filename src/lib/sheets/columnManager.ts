@@ -160,6 +160,59 @@ export const DEFAULT_COLUMNS: Record<string, ColumnDefinition[]> = {
     }),
     createColumn('Description', 'text'),
   ],
+
+  // Hospitality Vertical Templates
+  guestList: [
+    createColumn('Guest Name', 'text', { required: true, locked: true }),
+    createColumn('Status', 'dropdown', {
+      options: ['Confirmed', 'Checked In', 'checked Out', 'VIP', 'No Show'],
+      defaultValue: 'Confirmed',
+    }),
+    createColumn('Room Number', 'text'),
+    createColumn('Arrival', 'date'),
+    createColumn('Departure', 'date'),
+    createColumn('PAX', 'number', { defaultValue: 1 }), // Party Size
+    createColumn('Notes', 'text'),
+  ],
+
+  housekeeping: [
+    createColumn('Room Number', 'text', { required: true, locked: true }),
+    createColumn('Status', 'dropdown', {
+      options: ['Dirty', 'Cleaning', 'Inspected', 'Clean', 'Maintenance'],
+      defaultValue: 'Dirty',
+    }),
+    createColumn('Assigned To', 'text'),
+    createColumn('Priority', 'dropdown', {
+      options: ['Low', 'Normal', 'High', 'VIP Arrival'],
+      defaultValue: 'Normal',
+    }),
+    createColumn('Notes', 'text'),
+  ],
+
+  menuManagement: [
+    createColumn('Item Name', 'text', { required: true, locked: true }),
+    createColumn('Category', 'dropdown', {
+      options: ['Appetizer', 'Main Course', 'Dessert', 'Beverage', 'Side'],
+    }),
+    createColumn('Price', 'number', { required: true }),
+    createColumn('In Stock', 'checkbox', { defaultValue: true }),
+    createColumn('Allergens', 'text'), // e.g. "Gluten, Dairy"
+    createColumn('Prep Time (min)', 'number'),
+  ],
+
+  events: [
+    createColumn('Event Name', 'text', { required: true, locked: true }),
+    createColumn('Date', 'date', { required: true }),
+    createColumn('Type', 'dropdown', {
+      options: ['Wedding', 'Conference', 'Birthday', 'Corporate', 'Other'],
+    }),
+    createColumn('PAX', 'number'),
+    createColumn('Status', 'dropdown', {
+      options: ['Inquiry', 'Quote Sent', 'Confirmed', 'Completed', 'Cancelled'],
+      defaultValue: 'Inquiry',
+    }),
+    createColumn('Deposit Paid', 'checkbox'),
+  ],
 };
 
 /**
