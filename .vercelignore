@@ -1,0 +1,11 @@
+# Ignore utility scripts that aren't part of the app
+scripts/
+commitlint.config.ts
+
+# Tests
+**/*.spec.ts
+**/*.e2e.ts
+
+# Development files
+.env.local
+.env*.local
