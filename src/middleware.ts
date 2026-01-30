@@ -1,9 +1,7 @@
 import type { NextFetchEvent, NextRequest } from 'next/server';
-import { detectBot } from '@arcjet/next';
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 import createMiddleware from 'next-intl/middleware';
 import { NextResponse } from 'next/server';
-import arcjet from '@/libs/Arcjet';
 import { routing } from './libs/I18nRouting';
 
 const handleI18nRouting = createMiddleware(routing);
@@ -22,18 +20,6 @@ const isAuthPage = createRouteMatcher([
   '/:locale/sign-up(.*)',
 ]);
 
-// Improve security with Arcjet
-const aj = arcjet.withRule(
-  detectBot({
-    mode: 'LIVE',
-    allow: [
-      'CATEGORY:SEARCH_ENGINE', // Allow search engines
-      'CATEGORY:PREVIEW', // Allow preview links
-      'CATEGORY:MONITOR', // Allow uptime monitoring
-    ],
-  }),
-);
-
 export default async function middleware(
   request: NextRequest,
   event: NextFetchEvent,
@@ -46,14 +32,9 @@ export default async function middleware(
     })(request, event);
   }
 
-  // Verify the request with Arcjet
-  if (process.env.ARCJET_KEY) {
-    const decision = await aj.protect(request);
-
-    if (decision.isDenied()) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    }
-  }
+  // Note: Arcjet bot protection removed to reduce middleware bundle size
+  // It was causing the Edge Function to exceed the 1MB limit on Vercel free tier
+  // Re-enable by adding @arcjet/next if you upgrade to a paid plan
 
   // Clerk keyless mode doesn't work with i18n, conditional checks
   if (isAuthPage(request) || isProtectedRoute(request)) {
