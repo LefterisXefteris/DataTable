@@ -1,8 +1,8 @@
-CREATE TABLE "Categories" (
+CREATE TABLE IF NOT EXISTS "Categories" (
 	"CategoryName" varchar(255) PRIMARY KEY NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "ChatMessages" (
+CREATE TABLE IF NOT EXISTS "ChatMessages" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"sheetId" varchar(255) NOT NULL,
 	"userId" varchar(255) NOT NULL,
@@ -11,7 +11,7 @@ CREATE TABLE "ChatMessages" (
 	"createdAt" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "CustomSheets" (
+CREATE TABLE IF NOT EXISTS "CustomSheets" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"userId" varchar(255) NOT NULL,
 	"sheetName" varchar(255) NOT NULL,
@@ -23,13 +23,13 @@ CREATE TABLE "CustomSheets" (
 	"updatedAt" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "__drizzle_migrations" (
+CREATE TABLE IF NOT EXISTS "__drizzle_migrations" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"hash" text NOT NULL,
 	"created_at" bigint
 );
 --> statement-breakpoint
-CREATE TABLE "Subscriptions" (
+CREATE TABLE IF NOT EXISTS "Subscriptions" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"userId" varchar(255) NOT NULL,
 	"stripeCustomerId" varchar(255),
@@ -45,7 +45,7 @@ CREATE TABLE "Subscriptions" (
 	CONSTRAINT "Subscriptions_stripeSubscriptionId_unique" UNIQUE("stripeSubscriptionId")
 );
 --> statement-breakpoint
-CREATE TABLE "TableData" (
+CREATE TABLE IF NOT EXISTS "TableData" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"itemName" varchar(255) NOT NULL,
 	"quantity" double precision NOT NULL,
@@ -56,7 +56,7 @@ CREATE TABLE "TableData" (
 	"userId" varchar(255) NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "TeamMembers" (
+CREATE TABLE IF NOT EXISTS "TeamMembers" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"teamId" serial NOT NULL,
 	"userId" varchar(255) NOT NULL,
@@ -64,7 +64,7 @@ CREATE TABLE "TeamMembers" (
 	"joinedAt" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "Teams" (
+CREATE TABLE IF NOT EXISTS "Teams" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"name" varchar(255) NOT NULL,
 	"ownerId" varchar(255) NOT NULL,
@@ -73,16 +73,21 @@ CREATE TABLE "Teams" (
 	"updatedAt" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-ALTER TABLE "TableData" ADD CONSTRAINT "TableData_categoryName_fkey" FOREIGN KEY ("categoryName") REFERENCES "public"."Categories"("CategoryName") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "ChatMessages_sheetId_idx" ON "ChatMessages" USING btree ("sheetId");--> statement-breakpoint
-CREATE INDEX "ChatMessages_userId_idx" ON "ChatMessages" USING btree ("userId");--> statement-breakpoint
-CREATE INDEX "ChatMessages_createdAt_idx" ON "ChatMessages" USING btree ("createdAt");--> statement-breakpoint
-CREATE INDEX "CustomSheets_userId_idx" ON "CustomSheets" USING btree ("userId");--> statement-breakpoint
-CREATE INDEX "CustomSheets_updatedAt_idx" ON "CustomSheets" USING btree ("updatedAt");--> statement-breakpoint
-CREATE INDEX "Subscriptions_status_idx" ON "Subscriptions" USING btree ("status");--> statement-breakpoint
-CREATE INDEX "TableData_userId_idx" ON "TableData" USING btree ("userId");--> statement-breakpoint
-CREATE INDEX "TableData_status_idx" ON "TableData" USING btree ("status");--> statement-breakpoint
-CREATE INDEX "TableData_categoryName_idx" ON "TableData" USING btree ("categoryName");--> statement-breakpoint
-CREATE INDEX "TeamMembers_teamId_idx" ON "TeamMembers" USING btree ("teamId");--> statement-breakpoint
-CREATE INDEX "TeamMembers_userId_idx" ON "TeamMembers" USING btree ("userId");--> statement-breakpoint
-CREATE INDEX "Teams_ownerId_idx" ON "Teams" USING btree ("ownerId");
+DO $$ BEGIN
+  ALTER TABLE "TableData" ADD CONSTRAINT "TableData_categoryName_fkey" FOREIGN KEY ("categoryName") REFERENCES "public"."Categories"("CategoryName") ON DELETE no action ON UPDATE no action;
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "ChatMessages_sheetId_idx" ON "ChatMessages" USING btree ("sheetId");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "ChatMessages_userId_idx" ON "ChatMessages" USING btree ("userId");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "ChatMessages_createdAt_idx" ON "ChatMessages" USING btree ("createdAt");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "CustomSheets_userId_idx" ON "CustomSheets" USING btree ("userId");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "CustomSheets_updatedAt_idx" ON "CustomSheets" USING btree ("updatedAt");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "Subscriptions_status_idx" ON "Subscriptions" USING btree ("status");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "TableData_userId_idx" ON "TableData" USING btree ("userId");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "TableData_status_idx" ON "TableData" USING btree ("status");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "TableData_categoryName_idx" ON "TableData" USING btree ("categoryName");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "TeamMembers_teamId_idx" ON "TeamMembers" USING btree ("teamId");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "TeamMembers_userId_idx" ON "TeamMembers" USING btree ("userId");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "Teams_ownerId_idx" ON "Teams" USING btree ("ownerId");
