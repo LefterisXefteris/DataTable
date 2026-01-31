@@ -1,4 +1,4 @@
-import { Loader2, MessageCircle, Send } from 'lucide-react';
+import { Loader2, MessageCircle, Send, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
@@ -19,13 +19,13 @@ export function SendWhatsAppModal({ isOpen, onCloseAction, sheetName }: SendWhat
   const [message, setMessage] = useState(`Check out the "${sheetName}" sheet.`);
   const [isSending, setIsSending] = useState(false);
 
-  const handleSend = async () => {
+  const handleSend = async (isTemplate = false) => {
     if (!phoneNumber) {
       toast.error('Please enter a phone number');
       return;
     }
 
-    if (!message) {
+    if (!isTemplate && !message) {
       toast.error('Please enter a message');
       return;
     }
@@ -40,7 +40,8 @@ export function SendWhatsAppModal({ isOpen, onCloseAction, sheetName }: SendWhat
         },
         body: JSON.stringify({
           phoneNumber,
-          message,
+          message: isTemplate ? 'Template' : message,
+          isTemplate,
         }),
       });
 
@@ -50,9 +51,11 @@ export function SendWhatsAppModal({ isOpen, onCloseAction, sheetName }: SendWhat
         throw new Error(data.error || 'Failed to send message');
       }
 
-      toast.success('WhatsApp message sent successfully');
-      onCloseAction();
-      setPhoneNumber('');
+      toast.success(isTemplate ? 'Template message sent!' : 'WhatsApp message sent successfully');
+      if (!isTemplate) {
+        onCloseAction();
+        setPhoneNumber('');
+      }
     } catch (error) {
       console.error('Error sending WhatsApp message:', error);
       toast.error(error instanceof Error ? error.message : 'Failed to send WhatsApp message');
@@ -106,7 +109,7 @@ export function SendWhatsAppModal({ isOpen, onCloseAction, sheetName }: SendWhat
           <Button variant="outline" onClick={onCloseAction} disabled={isSending}>
             Cancel
           </Button>
-          <Button onClick={handleSend} disabled={isSending} className="bg-green-600 hover:bg-green-700">
+          <Button onClick={() => handleSend(false)} disabled={isSending} className="bg-green-600 hover:bg-green-700">
             {isSending
               ? (
                   <>
@@ -120,6 +123,16 @@ export function SendWhatsAppModal({ isOpen, onCloseAction, sheetName }: SendWhat
                     Send Message
                   </>
                 )}
+          </Button>
+          <Button onClick={() => handleSend(true)} disabled={isSending} variant="secondary">
+            {isSending
+              ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                )
+              : (
+                  <Sparkles className="mr-2 h-4 w-4" />
+                )}
+            Send Test Template
           </Button>
         </DialogFooter>
       </DialogContent>

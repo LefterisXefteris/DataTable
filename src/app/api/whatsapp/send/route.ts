@@ -17,7 +17,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: errorMessage }, { status: 400 });
     }
 
-    const { phoneNumber, message } = result.data;
+    const { phoneNumber, message, isTemplate } = body;
 
     const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
     const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
@@ -34,18 +34,30 @@ export async function POST(req: Request) {
     // Remove any non-numeric characters from phone number for the API
     const formattedPhone = phoneNumber.replace(/\D/g, '');
 
+    const payload = isTemplate
+      ? {
+          messaging_product: 'whatsapp',
+          to: formattedPhone,
+          type: 'template',
+          template: {
+            name: 'hello_world',
+            language: { code: 'en_US' },
+          },
+        }
+      : {
+          messaging_product: 'whatsapp',
+          to: formattedPhone,
+          type: 'text',
+          text: { body: message },
+        };
+
     const response = await fetch(url, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        to: formattedPhone,
-        type: 'text',
-        text: { body: message },
-      }),
+      body: JSON.stringify(payload),
     });
 
     const data = await response.json();
