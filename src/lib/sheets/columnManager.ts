@@ -115,11 +115,17 @@ export const DEFAULT_COLUMNS: Record<string, ColumnDefinition[]> = {
   ],
 
   custom: [
-    // Start with 4 default columns for custom sheets
+    // Start with 10 default columns for custom sheets (A-J)
     createColumn('Column A', 'text'),
     createColumn('Column B', 'text'),
     createColumn('Column C', 'text'),
     createColumn('Column D', 'text'),
+    createColumn('Column E', 'text'),
+    createColumn('Column F', 'text'),
+    createColumn('Column G', 'text'),
+    createColumn('Column H', 'text'),
+    createColumn('Column I', 'text'),
+    createColumn('Column J', 'text'),
   ],
 
   projectTracker: [
@@ -212,6 +218,15 @@ export const DEFAULT_COLUMNS: Record<string, ColumnDefinition[]> = {
       defaultValue: 'Inquiry',
     }),
     createColumn('Deposit Paid', 'checkbox'),
+  ],
+
+  smbFinance: [
+    createColumn('Month', 'text', { required: true, locked: true }),
+    createColumn('Revenue', 'number', { defaultValue: 0 }),
+    createColumn('Expenses', 'number', { defaultValue: 0 }),
+    createColumn('Profit', 'number', { defaultValue: 0 }), // Formula: Revenue - Expenses
+    createColumn('Margin %', 'number', { defaultValue: 0 }), // Formula: Profit / Revenue
+    createColumn('VAT (20%)', 'number', { defaultValue: 0 }), // Formula: Revenue * 0.2
   ],
 };
 

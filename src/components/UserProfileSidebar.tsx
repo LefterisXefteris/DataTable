@@ -1,10 +1,11 @@
 'use client';
 
 import { SignOutButton, useUser } from '@clerk/nextjs';
-import { Calendar, LogOut, Mail, Settings, Shield, Sparkles, User, Zap } from 'lucide-react';
+import { Calendar, LogOut, Mail, MessageSquare, Settings, Shield, Sparkles, User, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
+import { ConnectWhatsAppModal } from '@/components/ConnectWhatsAppModal';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -25,6 +26,7 @@ export function UserProfileSidebar({ open, onOpenChangeAction }: UserProfileSide
   const { user, isLoaded } = useUser();
   const [subscription, setSubscription] = useState<any>(null);
   const [loadingSubscription, setLoadingSubscription] = useState(true);
+  const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
 
   useEffect(() => {
     if (open && isLoaded) {
@@ -191,6 +193,21 @@ export function UserProfileSidebar({ open, onOpenChangeAction }: UserProfileSide
             <div className="space-y-3">
               <h4 className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Settings</h4>
 
+              {/* Connect WhatsApp Button */}
+              <Button
+                variant="ghost"
+                className="group w-full justify-start gap-3 rounded-xl border border-transparent px-4 py-6 text-muted-foreground transition-all hover:border-green-500/20 hover:bg-green-500/10 hover:text-green-600"
+                onClick={() => setShowWhatsAppModal(true)}
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-500/10 text-green-600 transition-colors group-hover:bg-green-500/20">
+                  <MessageSquare className="h-4 w-4" />
+                </div>
+                <div className="text-left">
+                  <span className="block text-sm font-medium">Connect WhatsApp</span>
+                  <span className="block text-xs text-muted-foreground group-hover:text-green-600/70">Link Business Number</span>
+                </div>
+              </Button>
+
               <Button
                 variant="ghost"
                 className="group w-full justify-start gap-3 rounded-xl border border-transparent px-4 py-6 text-muted-foreground transition-all hover:border-border hover:bg-accent hover:text-accent-foreground"
@@ -224,6 +241,9 @@ export function UserProfileSidebar({ open, onOpenChangeAction }: UserProfileSide
             </div>
           </div>
         </div>
+
+        {/* Render Modal */}
+        <ConnectWhatsAppModal isOpen={showWhatsAppModal} onCloseAction={() => setShowWhatsAppModal(false)} />
       </SheetContent>
     </Sheet>
   );

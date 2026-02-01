@@ -46,14 +46,19 @@ const TEMPLATES: Template[] = [
     name: 'Meetings Calendar',
     description: 'Schedule meetings and events.',
   },
+  {
+    id: 'smb-finance',
+    name: 'Small Business Finance',
+    description: 'Track Revenue, Expenses, Profit, Margin % and VAT with automatic formulas.',
+  },
 ];
 
 type TemplatesModalProps = {
-  onClose: () => void;
-  onSelectTemplate: (templateId: string) => void;
+  onCloseAction: () => void;
+  onSelectTemplateAction: (templateId: string) => void;
 };
 
-export function TemplatesModal({ onClose, onSelectTemplate }: TemplatesModalProps) {
+export function TemplatesModal({ onCloseAction, onSelectTemplateAction }: TemplatesModalProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
       <div className="relative flex h-auto max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-xl">
@@ -67,7 +72,7 @@ export function TemplatesModal({ onClose, onSelectTemplate }: TemplatesModalProp
               </p>
             </div>
             <button
-              onClick={onClose}
+              onClick={onCloseAction}
               className="text-muted-foreground hover:text-foreground"
             >
               <X className="h-5 w-5" />
@@ -81,7 +86,7 @@ export function TemplatesModal({ onClose, onSelectTemplate }: TemplatesModalProp
             {TEMPLATES.map(template => (
               <button
                 key={template.id}
-                onClick={() => onSelectTemplate(template.id)}
+                onClick={() => onSelectTemplateAction(template.id)}
                 className="flex flex-col items-start gap-2 rounded-lg border border-border bg-card p-4 text-left transition-all hover:border-blue-500 hover:bg-muted/50"
               >
                 <div className="flex w-full items-center justify-between">
@@ -101,7 +106,7 @@ export function TemplatesModal({ onClose, onSelectTemplate }: TemplatesModalProp
         {/* Footer */}
         <div className="shrink-0 border-t border-border bg-muted/20 p-6">
           <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={onClose}>
+            <Button variant="outline" onClick={onCloseAction}>
               Cancel
             </Button>
           </div>

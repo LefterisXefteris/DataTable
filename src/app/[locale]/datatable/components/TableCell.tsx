@@ -37,7 +37,7 @@ export const TableCell = React.memo(({
   onContextMenu,
   backgroundColor,
   onColorChange,
-  formula,
+  // formula, // Removed unused prop to fix linter
 }: TableCellProps) => {
   const inputRef = useRef<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(null);
 
@@ -62,6 +62,36 @@ export const TableCell = React.memo(({
     }
   }, [isEditing, value]); // Added value dependency to resize on typing
 
+  // Local state for editing
+  const [localValue, setLocalValue] = React.useState<string>(String(value || ''));
+
+  // Track previous props for derived state
+  const [prevIsEditing, setPrevIsEditing] = React.useState(isEditing);
+  const [prevValue, setPrevValue] = React.useState(value);
+
+  // Derived state: Reset local value when entering edit mode OR when value changes externally while editing
+  if (isEditing !== prevIsEditing || (isEditing && value !== prevValue)) {
+    setPrevIsEditing(isEditing);
+    setPrevValue(value);
+    // Only reset local value if we just started editing or value changed
+    // This allows "controlled" behavior for the input initialization
+    setLocalValue(String(value || ''));
+  } else if (value !== prevValue) {
+    // Just update tracked value if not editing
+    setPrevValue(value);
+  }
+
+  const commitChange = () => {
+    if (localValue !== String(value || '')) {
+      onCellChange(rowId, column.id, localValue);
+    }
+  };
+
+  const handleBlur = () => {
+    commitChange(); // Commit whatever is in local state
+    onStopEditing();
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     // Handle Tab key - accept suggestion or navigate
     if (e.key === 'Tab') {
@@ -69,11 +99,14 @@ export const TableCell = React.memo(({
 
       // If there's a suggestion, accept it
       if (suggestion && !e.shiftKey) {
+        // Update local value to suggested value then commit
+        setLocalValue(suggestion);
         onCellChange(rowId, column.id, suggestion);
-        return; // Stay in edit mode so user can see the filled value
+        return; // Stay in edit mode
       }
 
-      // Otherwise, navigate
+      // Otherwise, commit and navigate
+      commitChange();
       onStopEditing();
       onNavigate(e.shiftKey ? 'prev' : 'next');
       return;
@@ -84,21 +117,16 @@ export const TableCell = React.memo(({
         // Allow Alt+Enter for new line in textarea
         return;
       }
-      if (!e.shiftKey) { // Normal Enter -> Down
-        e.preventDefault();
-        onStopEditing();
-        onNavigate('down');
-        return;
-      } else { // Shift+Enter -> Up
-        e.preventDefault();
-        onStopEditing();
-        onNavigate('up');
-        return;
-      }
+      e.preventDefault();
+      commitChange();
+      onStopEditing();
+      onNavigate(e.shiftKey ? 'up' : 'down');
+      return;
     }
 
     if ((e.metaKey || e.ctrlKey) && e.key === 's') {
       e.preventDefault();
+      commitChange();
       onStopEditing();
       return;
     }
@@ -160,22 +188,11 @@ export const TableCell = React.memo(({
         >
           <input
             ref={inputRef as React.RefObject<HTMLInputElement>}
-            // If editing and has formula, show formula. Otherwise show value.
-            // Note: input type="number" might not like formulas starting with =.
-            // We might need to switch type to text if formula.
-            // Actually, for numbers, if we want to support formulas, we must change input type to text temporarily?
-            // Or just allow text input for formulas.
-            // Let's change type to text if it's a formula or we are typing one?
-            // Simple approach: Always use text input if formula exists?
-            // Issue: <input type="number"> validation.
-            // Let's just use type="text" if we detect formula, or maybe always text for simplicity to support formulas?
-            // But we lose constraints.
-            // For now, let's try to handle it.
-            type={formula ? 'text' : 'number'}
-            value={formula || (value as number)}
-            onChange={e =>
-              onCellChange(rowId, column.id, e.target.value)}
-            onBlur={onStopEditing}
+            type="text" // Use text for flexibility (formulas, mixed content) - Excel style!
+            inputMode="decimal" // Hint for mobile keyboards
+            value={localValue} // Use local state
+            onChange={e => setLocalValue(e.target.value)}
+            onBlur={handleBlur}
             onKeyDown={handleKeyDown}
             className="w-full max-w-full border-0 bg-transparent px-0 py-0 text-[13px] text-foreground focus:ring-0 focus:outline-none"
           />
@@ -204,9 +221,9 @@ export const TableCell = React.memo(({
           <input
             ref={inputRef as React.RefObject<HTMLInputElement>}
             type="date"
-            value={value ? String(value).split('T')[0] : ''}
-            onChange={e => onCellChange(rowId, column.id, e.target.value || '')}
-            onBlur={onStopEditing}
+            value={localValue} // Use local state (ensure date format?)
+            onChange={e => setLocalValue(e.target.value)}
+            onBlur={handleBlur}
             onKeyDown={handleKeyDown}
             className="w-full max-w-full border-0 bg-transparent px-0 py-0 text-[13px] text-foreground focus:ring-0 focus:outline-none"
           />
@@ -215,6 +232,8 @@ export const TableCell = React.memo(({
     }
 
     if (column.type === 'dropdown') {
+      // Dropdowns usually commit on change, but let's stick to local state to be consistent,
+      // OR commit on change for better UX. Let's allowing selecting then clicking away or Enter.
       return (
         <td
           className="border-r border-b border-zinc-800/30 bg-blue-500/5 px-6 py-2.5"
@@ -233,9 +252,13 @@ export const TableCell = React.memo(({
         >
           <select
             ref={inputRef as React.RefObject<HTMLSelectElement>}
-            value={String(value || '')}
-            onChange={e => onCellChange(rowId, column.id, e.target.value)}
-            onBlur={onStopEditing}
+            value={localValue}
+            onChange={(e) => {
+              setLocalValue(e.target.value);
+              // Optional: Auto-commit for dropdowns?
+              // onCellChange(rowId, column.id, e.target.value);
+            }}
+            onBlur={handleBlur}
             onKeyDown={handleKeyDown}
             className="w-full max-w-full cursor-pointer border-0 bg-transparent px-0 py-0 text-[13px] text-foreground focus:ring-0 focus:outline-none"
           >
@@ -274,9 +297,9 @@ export const TableCell = React.memo(({
         >
           <select
             ref={inputRef as React.RefObject<HTMLSelectElement>}
-            value={String(value || '')}
-            onChange={e => onCellChange(rowId, column.id, e.target.value)}
-            onBlur={onStopEditing}
+            value={localValue}
+            onChange={e => setLocalValue(e.target.value)}
+            onBlur={handleBlur}
             onKeyDown={handleKeyDown}
             className="w-full max-w-full cursor-pointer border-0 bg-transparent px-0 py-0 text-[13px] text-foreground focus:ring-0 focus:outline-none"
           >
@@ -315,25 +338,25 @@ export const TableCell = React.memo(({
         <div className="relative">
           <textarea
             ref={inputRef as React.RefObject<HTMLTextAreaElement>}
-            value={String(value || '')}
+            value={localValue}
             onChange={(e) => {
-              onCellChange(rowId, column.id, e.target.value);
+              setLocalValue(e.target.value);
               // Auto-resize immediately
               e.target.style.height = 'auto';
               e.target.style.height = `${e.target.scrollHeight}px`;
             }}
-            onBlur={onStopEditing}
+            onBlur={handleBlur}
             onKeyDown={handleKeyDown}
             rows={1}
             className="w-full max-w-full min-w-[100px] resize-none overflow-hidden border-0 bg-transparent px-0 py-0 text-[13px] text-foreground focus:ring-0 focus:outline-none"
             style={{ height: 'auto' }}
           />
           {/* Ghost text suggestion */}
-          {suggestion && (
+          {suggestion && localValue && (
             <div className="pointer-events-none absolute inset-0 flex items-start px-0 py-0">
-              <span className="text-[13px] text-transparent">{String(value || '')}</span>
+              <span className="text-[13px] text-transparent">{String(localValue || '')}</span>
               <span className="text-[13px] text-muted-foreground/40">
-                {suggestion.slice(String(value || '').length)}
+                {suggestion.slice(String(localValue || '').length)}
               </span>
             </div>
           )}

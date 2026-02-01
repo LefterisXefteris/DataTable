@@ -8,6 +8,20 @@
       "when": 1769733848831,
       "tag": "0000_rare_kate_bishop",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1769852882316,
+      "tag": "0001_certain_quasar",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1769865738169,
+      "tag": "0002_bouncy_morlocks",
+      "breakpoints": true
     }
   ]
 }

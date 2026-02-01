@@ -18,9 +18,11 @@ type TableRowProps = {
   onContextMenu: (e: React.MouseEvent, rowId: string | number, columnId: string) => void;
   onColorChange: (rowId: string | number, columnId: string, color: string) => void;
   formulas?: Record<string, string>;
+  rowNumber: number;
 };
 
 const TableRowComponent = ({
+  rowNumber,
   row,
   columns,
   editingCell,
@@ -39,6 +41,9 @@ const TableRowComponent = ({
 }: TableRowProps) => {
   return (
     <tr className="group transition-colors hover:bg-muted/40">
+      <td className="border-r border-b border-border/30 bg-muted/20 px-2 py-2.5 text-center text-xs font-medium text-muted-foreground/70">
+        {rowNumber}
+      </td>
       {(Array.isArray(columns) ? columns : []).map((column) => {
         const isEditing = editingCell?.rowId === row.id && editingCell?.column === column.id;
         return (

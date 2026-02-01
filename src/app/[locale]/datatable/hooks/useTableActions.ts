@@ -56,6 +56,19 @@ export const useTableActions = ({
     setEditingCell(null);
   }, [setEditingCell]);
 
+  // Persistent FormulaEngine instance
+  const formulaEngineRef = useRef<FormulaEngine | null>(null);
+
+  // Initialize engine if needed (lazy)
+  const getFormulaEngine = useCallback((currentRows: EditableRow[], currentColumns: ColumnDefinition[]) => {
+    if (!formulaEngineRef.current) {
+      formulaEngineRef.current = new FormulaEngine(currentRows, currentColumns);
+    } else {
+      formulaEngineRef.current.updateData(currentRows, currentColumns);
+    }
+    return formulaEngineRef.current;
+  }, []);
+
   // Handle cell value change
   const handleCellChange = useCallback((rowId: string | number, column: string, value: string | number) => {
     // Check for deletion (previous value was not empty, new value is empty)
@@ -95,13 +108,14 @@ export const useTableActions = ({
       });
 
       // 2. Second Pass: Re-calculate ALL formulas (to handle dependencies)
-      // We lazily import/instantiate FormulaEngine to avoid overhead on every render if possible
-      // But for now, we'll just do it here.
-      // Ideally FormulaEngine should be a ref that persists.
-
-      const engine = new FormulaEngine(updatedRows, columns);
+      // Use persistent engine
+      const engine = getFormulaEngine(updatedRows, columns);
 
       // Iterate and recalculate
+      // Optimization: Only update rows that actually have formulas?
+      // But dependencies might reverse-flow? No, spreadsheet calc usually needs DAG or multi-pass.
+      // Current implementation is simple 1-pass over all rows.
+
       const calculatedRows = updatedRows.map((row) => {
         if (!row._formulas) {
           return row;
@@ -115,12 +129,17 @@ export const useTableActions = ({
         }
 
         const calculatedRow = { ...row };
+        let hasChanges = false;
         Object.entries(formulas).forEach(([colId, formula]) => {
           const result = engine.evaluate(formula);
-          calculatedRow[colId] = result;
+          if (calculatedRow[colId] !== result) {
+            calculatedRow[colId] = result;
+            hasChanges = true;
+          }
         });
 
-        return calculatedRow;
+        // Optimization: Return original row object if no values changed (referential integrity)
+        return hasChanges ? calculatedRow : row;
       });
 
       return calculatedRows;
@@ -159,7 +178,7 @@ export const useTableActions = ({
         }
       }
     }
-  }, [setRows, markAsChanged, columns, sheetType, onColumnTypeChange]);
+  }, [setRows, markAsChanged, columns, sheetType, onColumnTypeChange, getFormulaEngine]);
 
   // Start editing a cell
   const startEditing = useCallback((rowId: string | number, column: string) => {

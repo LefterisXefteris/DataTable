@@ -294,9 +294,22 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
   // Full sheet data for AI Chat (all data including current edits)
   const fullSheetData = state.rows;
 
-  // Auto-scroll to bottom when rows are added
+  // Auto-scroll to bottom only when a new row is explicitly added
   useEffect(() => {
     let timeoutId: NodeJS.Timeout;
+
+    // We only want to scroll if the row count increased AND it was likely a user action
+    // But checking "user action" is hard asynchronously.
+    // Instead, we can check if the last row is "new" (which happens on add)
+    // OR we can trust the previous logic but ensure it doesn't fire on initial load.
+
+    // Better approach: Check if we are "initialized"
+    if (previousRowCountRef.current === 0 && state.rows.length > 0) {
+      // This is likely initial load - DO NOT SCROLL
+      previousRowCountRef.current = state.rows.length;
+      return undefined;
+    }
+
     if (state.rows.length > previousRowCountRef.current) {
       if (tableContainerRef.current) {
         timeoutId = setTimeout(() => {
@@ -307,6 +320,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
       }
     }
     previousRowCountRef.current = state.rows.length;
+
     return () => clearTimeout(timeoutId);
   }, [state.rows.length]);
 
@@ -425,7 +439,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
           method: 'DELETE',
         });
 
-        if (!response.ok) {
+        if (!response.ok && response.status !== 404) {
           throw new Error('Failed to delete from database');
         }
       } catch (error) {
@@ -960,9 +974,81 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
 
         {showTemplatesModal && (
           <TemplatesModal
-            onClose={() => setShowTemplatesModal(false)}
-            onSelectTemplate={async (templateId) => {
+            onCloseAction={() => setShowTemplatesModal(false)}
+            onSelectTemplateAction={async (templateId: string) => {
               setShowTemplatesModal(false);
+
+              if (templateId === 'smb-finance') {
+                const sheetName = 'Financial Overview';
+                const columns = DEFAULT_COLUMNS.smbFinance;
+
+                if (!columns) {
+                  // eslint-disable-next-line no-alert
+                  alert('Template configuration not found.');
+                  return;
+                }
+
+                // Generate 12 months of data with formulas
+                const rows = [];
+                const months = [
+                  'January',
+                  'February',
+                  'March',
+                  'April',
+                  'May',
+                  'June',
+                  'July',
+                  'August',
+                  'September',
+                  'October',
+                  'November',
+                  'December',
+                ];
+
+                for (let i = 0; i < 12; i++) {
+                  const rowNum = i + 1; // 1-based index for A1 notation
+                  // Columns: A=Month, B=Revenue, C=Expenses, D=Profit, E=Margin, F=VAT
+                  rows.push({
+                    month: months[i],
+                    revenue: 0,
+                    expenses: 0,
+                    profit: 0,
+                    margin: 0,
+                    vat20: 0,
+                    _formulas: {
+                      profit: `=B${rowNum}-C${rowNum}`,
+                      margin: `=D${rowNum}/B${rowNum}`,
+                      vat20: `=B${rowNum}*0.2`,
+                    },
+                  });
+                }
+
+                try {
+                  const response = await fetch('/api/custom-sheets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      sheetName,
+                      sheetType: 'custom',
+                      columns,
+                      rows,
+                    }),
+                  });
+
+                  if (!response.ok) {
+                    throw new Error('Failed to create sheet');
+                  }
+
+                  const newSheet = await response.json();
+                  setSheets(prev => [newSheet, ...prev]);
+                  setActiveSheetId(newSheet.id);
+                  toast.success('Finance template created');
+                } catch (error) {
+                  console.error('Failed to create template:', error);
+                  toast.error('Failed to create template');
+                }
+                return;
+              }
 
               if (templateId === 'project-tracker') {
                 const sheetName = 'Project Tracker';

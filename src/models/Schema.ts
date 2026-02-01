@@ -205,3 +205,4 @@ export const teamMembers = pgTable('TeamMembers', {
   index('TeamMembers_teamId_idx').on(table.teamId),
   index('TeamMembers_userId_idx').on(table.userId),
 ]);
+export * from './WhatsappSchema';

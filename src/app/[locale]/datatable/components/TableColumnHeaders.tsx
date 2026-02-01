@@ -110,6 +110,7 @@ export const TableColumnHeaders = ({
   return (
     <>
       <colgroup>
+        <col className="w-[50px] min-w-[50px]" />
         {(Array.isArray(columns) ? columns : []).map((column, index) => (
           <col key={column.id || `col-${index}`} className={getColumnWidth(column)} />
         ))}
@@ -118,6 +119,9 @@ export const TableColumnHeaders = ({
       </colgroup>
       <thead className="sticky top-0 z-20 bg-muted/95 backdrop-blur-sm">
         <tr className="border-b border-border">
+          <th className="border-r border-border/30 bg-muted/50 px-2 py-3 text-center text-xs font-medium text-muted-foreground">
+            #
+          </th>
           {(Array.isArray(columns) ? columns : []).map((column, index) => (
             <th
               key={column.id || `th-${index}`}
