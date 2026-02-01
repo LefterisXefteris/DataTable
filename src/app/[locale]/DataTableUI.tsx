@@ -424,8 +424,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
       setActiveSheetId(sheetId);
     } catch (error) {
       console.error('Failed to create sheet:', error);
-      // eslint-disable-next-line no-alert
-      alert('Failed to create sheet. Please try again.');
+      toast.error('Failed to create sheet. Please try again.');
     }
   };
 
@@ -444,8 +443,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
         }
       } catch (error) {
         console.error('Error deleting custom sheet:', error);
-        // eslint-disable-next-line no-alert
-        alert('Failed to delete sheet from database');
+        toast.error('Failed to delete sheet from database');
         return;
       }
     }
@@ -483,8 +481,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
 
     // Prevent renaming of core sheets
     if (sheet?.isCore) {
-      // eslint-disable-next-line no-alert
-      alert('Core sheets (Inventory, Staff Rota, Bookings) cannot be renamed as they are essential for hospitality operations.');
+      toast.warning('Core sheets (Inventory, Staff Rota, Bookings) cannot be renamed as they are essential for hospitality operations.');
       return;
     }
 
@@ -518,8 +515,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
           }
         } catch (error) {
           console.error('Error saving sheet name:', error);
-          // eslint-disable-next-line no-alert
-          alert('Failed to save sheet name to database');
+          toast.error('Failed to save sheet name to database');
           // Revert optimistic update? For now, we'll keep it as user feedback is alerted.
         }
       }
@@ -705,14 +701,12 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
       setActiveSheetId(sheetId);
       setShowImageUploadModal(false);
 
-      // eslint-disable-next-line no-alert
-      alert(
-        `✅ Custom sheet created with ${extractedData.rows.length} rows!\n\n📊 ${sheetName}\nConfidence: ${Math.round((extractedData.confidence || 0) * 100)}%\n\n💾 Data saved to database!`,
-      );
+      toast.success(`Custom sheet created with ${extractedData.rows.length} rows!`, {
+        description: `${sheetName}\nConfidence: ${Math.round((extractedData.confidence || 0) * 100)}%\nData saved to database!`,
+      });
     } catch (error) {
       console.error('Error creating custom sheet:', error);
-      // eslint-disable-next-line no-alert
-      alert('❌ Failed to create custom sheet');
+      toast.error('Failed to create custom sheet');
     }
   };
 
@@ -983,8 +977,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                 const columns = DEFAULT_COLUMNS.smbFinance;
 
                 if (!columns) {
-                  // eslint-disable-next-line no-alert
-                  alert('Template configuration not found.');
+                  toast.error('Template configuration not found.');
                   return;
                 }
 
@@ -1055,8 +1048,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                 const columns = DEFAULT_COLUMNS.projectTracker;
 
                 if (!columns) {
-                  // eslint-disable-next-line no-alert
-                  alert('Template configuration not found.');
+                  toast.error('Template configuration not found.');
                   return;
                 }
 
@@ -1131,16 +1123,14 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                   // console.log('Project Tracker sheet created successfully!');
                 } catch (error) {
                   console.error('Failed to create template sheet:', error);
-                  // eslint-disable-next-line no-alert
-                  alert('Failed to create template sheet. Please try again.');
+                  toast.error('Failed to create template sheet. Please try again.');
                 }
               } else if (templateId === 'staff-rota') {
                 const sheetName = 'Staff Rota';
                 const columns = DEFAULT_COLUMNS.staffRota;
 
                 if (!columns) {
-                  // eslint-disable-next-line no-alert
-                  alert('Template configuration not found.');
+                  toast.error('Template configuration not found.');
                   return;
                 }
 
@@ -1218,16 +1208,14 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                   setActiveSheetId(sheetId);
                 } catch (error) {
                   console.error('Failed to create template sheet:', error);
-                  // eslint-disable-next-line no-alert
-                  alert('Failed to create template sheet. Please try again.');
+                  toast.error('Failed to create template sheet. Please try again.');
                 }
               } else if (templateId === 'payroll') {
                 const sheetName = 'Payroll';
                 const columns = DEFAULT_COLUMNS.payroll;
 
                 if (!columns) {
-                  // eslint-disable-next-line no-alert
-                  alert('Template configuration not found.');
+                  toast.error('Template configuration not found.');
                   return;
                 }
 
@@ -1298,8 +1286,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                     status: 'Pending',
                   });
                   if (!rotaSheet) {
-                    // eslint-disable-next-line no-alert
-                    alert('Tip: Create a "Staff Rota" sheet first to automatically calculate pay!');
+                    toast.info('Tip: Create a "Staff Rota" sheet first to automatically calculate pay!');
                   }
                 }
 
@@ -1409,8 +1396,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                 const columns = DEFAULT_COLUMNS.crm;
 
                 if (!columns) {
-                  // eslint-disable-next-line no-alert
-                  alert('Template configuration not found.');
+                  toast.error('Template configuration not found.');
                   return;
                 }
 

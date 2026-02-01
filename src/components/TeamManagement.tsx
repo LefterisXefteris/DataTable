@@ -7,6 +7,7 @@ import { Crown, Loader2, Mail, Plus, Shield, Trash2, User, Users } from 'lucide-
 import Image from 'next/image';
 import { useState } from 'react';
 
+import { ConfirmationModal } from '@/components/ConfirmationModal';
 import { useTeam } from '@/hooks/useTeam';
 
 export function TeamManagement() {
@@ -70,13 +71,18 @@ export function TeamManagement() {
     setIsInviting(false);
   };
 
-  const handleRemove = async (memberId: number) => {
-    // eslint-disable-next-line no-alert
-    if (!confirm('Are you sure you want to remove this member?')) {
+  const [memberToDelete, setMemberToDelete] = useState<number | null>(null);
+
+  const handleRemoveClick = (memberId: number) => {
+    setMemberToDelete(memberId);
+  };
+
+  const confirmRemove = async () => {
+    if (!memberToDelete) {
       return;
     }
 
-    const result = await removeMember(memberId);
+    const result = await removeMember(memberToDelete);
 
     if (!result.success) {
       setActionError(result.error || 'Failed to remove member');
@@ -264,7 +270,7 @@ export function TeamManagement() {
 
             {isOwner && member.role !== 'owner' && (
               <button
-                onClick={() => handleRemove(member.id)}
+                onClick={() => handleRemoveClick(member.id)}
                 className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                 title="Remove member"
               >
@@ -274,6 +280,16 @@ export function TeamManagement() {
           </div>
         ))}
       </div>
+
+      <ConfirmationModal
+        isOpen={!!memberToDelete}
+        onClose={() => setMemberToDelete(null)}
+        onConfirm={confirmRemove}
+        title="Remove Member"
+        description="Are you sure you want to remove this member from the team?"
+        confirmLabel="Remove"
+        variant="destructive"
+      />
     </div>
   );
 }
