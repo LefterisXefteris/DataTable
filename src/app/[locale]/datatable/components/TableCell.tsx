@@ -37,7 +37,7 @@ export const TableCell = React.memo(({
   onContextMenu,
   backgroundColor,
   onColorChange,
-  // formula, // Removed unused prop to fix linter
+  formula,
 }: TableCellProps) => {
   const inputRef = useRef<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(null);
 
@@ -63,22 +63,26 @@ export const TableCell = React.memo(({
   }, [isEditing, value]); // Added value dependency to resize on typing
 
   // Local state for editing
-  const [localValue, setLocalValue] = React.useState<string>(String(value || ''));
+  const initialValue = formula !== undefined && formula !== null ? formula : (value || '');
+  const [localValue, setLocalValue] = React.useState<string>(String(initialValue));
 
   // Track previous props for derived state
   const [prevIsEditing, setPrevIsEditing] = React.useState(isEditing);
   const [prevValue, setPrevValue] = React.useState(value);
+  const [prevFormula, setPrevFormula] = React.useState(formula);
 
-  // Derived state: Reset local value when entering edit mode OR when value changes externally while editing
-  if (isEditing !== prevIsEditing || (isEditing && value !== prevValue)) {
+  // Derived state: Reset local value when entering edit mode OR when value/formula changes externally while editing
+  if (isEditing !== prevIsEditing || (isEditing && (value !== prevValue || formula !== prevFormula))) {
     setPrevIsEditing(isEditing);
     setPrevValue(value);
-    // Only reset local value if we just started editing or value changed
-    // This allows "controlled" behavior for the input initialization
-    setLocalValue(String(value || ''));
-  } else if (value !== prevValue) {
+    setPrevFormula(formula);
+
+    const newValue = formula !== undefined && formula !== null ? formula : (value || '');
+    setLocalValue(String(newValue));
+  } else if (value !== prevValue || formula !== prevFormula) {
     // Just update tracked value if not editing
     setPrevValue(value);
+    setPrevFormula(formula);
   }
 
   const commitChange = () => {
