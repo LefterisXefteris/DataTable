@@ -217,6 +217,13 @@ export const DataTableChat = ({
     }
   };
 
+  const cleanMessageContent = (content: string) => {
+    // Regex to match markdown code blocks containing JSON
+    // Matches ```json ... ``` or just ``` ... ``` if inside looks like JSON
+    // This simple version targets the specific ```json format described
+    return content.replace(/```json[\s\S]*?```/g, '').trim();
+  };
+
   if (!isOpen) {
     return null;
   }
@@ -312,7 +319,7 @@ export const DataTableChat = ({
                       />
                     </div>
                   )}
-                  {message.content}
+                  {cleanMessageContent(message.content)}
                 </div>
                 <span className="px-1 text-[10px] font-medium text-white/30">
                   {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
