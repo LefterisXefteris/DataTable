@@ -1,12 +1,23 @@
 'use client';
 
+import type {
+  DragEndEvent,
+} from '@dnd-kit/core';
 import type { ColumnDefinition, EditableRow, Sheet, TableRow } from './datatable/types';
+
 import type { PaginationSettings } from './datatable/utils/pagination';
-
+import {
+  closestCenter,
+  DndContext,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import { restrictToHorizontalAxis } from '@dnd-kit/modifiers';
 import dynamic from 'next/dynamic';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from 'sonner';
 
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { FlexibleImageUploadModal } from '@/components/FlexibleImageUploadModal';
 import { SendWhatsAppModal } from '@/components/SendWhatsAppModal';
 import { TemplatesModal } from '@/components/TemplatesModal';
@@ -15,8 +26,10 @@ import { useModal } from '@/hooks/useModal';
 import { createColumn, createEmptyRow, DEFAULT_COLUMNS, migrateRowData } from '@/lib/sheets/columnManager';
 import { TableBody, TableColumnHeaders, TableHeader } from './datatable/components';
 import { CellContextMenu } from './datatable/components/CellContextMenu'; // Import Context Menu
+
 import { PaginationControls } from './datatable/components/PaginationControls';
 import { useTableActions, useTableState } from './datatable/hooks';
+
 import { useAiActionHandler } from './datatable/hooks/useAiActionHandler';
 import { DEFAULT_PAGINATION, filterRowsByDateRange, getDateRange, paginateRows } from './datatable/utils/pagination';
 
@@ -155,13 +168,19 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
   // CRITICAL: Use FULL sheet data for state management to prevent data loss
   const state = useTableState(activeSheet?.data || EMPTY_ROWS, activeSheetId);
 
-  const handleSaveColumns = (newColumns: ColumnDefinition[], rowsToPreserve?: any[]) => {
+  const handleSaveColumns = (newColumns: ColumnDefinition[], secondArg?: any[] | { rowsToPreserve?: any[]; silent?: boolean }) => {
     if (!activeSheet) {
       return;
     }
+
+    // Handle backward compatibility (secondArg used to be rowsToPreserve array)
+    const options = Array.isArray(secondArg)
+      ? { rowsToPreserve: secondArg, silent: false }
+      : (secondArg || {});
+
     setSheets(prevSheets => prevSheets.map((sheet) => {
       if (sheet.id === activeSheetId) {
-        const sourceRows = rowsToPreserve || sheet.data;
+        const sourceRows = options.rowsToPreserve || sheet.data;
         const migratedData: TableRow[] = sourceRows.map((row) => {
           const migratedRow = migrateRowData(row, newColumns);
           return {
@@ -180,8 +199,8 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
 
     if (activeSheet.sheetType === 'custom') {
       const savePayload: any = { columns: newColumns };
-      if (rowsToPreserve) {
-        const cleanedRows = rowsToPreserve
+      if (options.rowsToPreserve) {
+        const cleanedRows = options.rowsToPreserve
           .filter(r => !r.isDeleted)
           .map(({ id, isNew, isDeleted, ...rest }) => rest);
         savePayload.rows = cleanedRows;
@@ -196,7 +215,9 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
       });
     }
 
-    state.setHasChanges(true);
+    if (!options.silent) {
+      state.setHasChanges(true);
+    }
   };
 
   const handleColumnTypeChange = (columnId: string, newType: any) => {
@@ -230,6 +251,62 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
 
     handleSaveColumns(updatedColumns);
     toast.success('Column renamed');
+  };
+
+  const handleColumnResize = (columnId: string, width: number) => {
+    if (!activeSheet) {
+      return;
+    }
+
+    const updatedColumns = activeSheet.columns.map(col =>
+      col.id === columnId ? { ...col, width } : col,
+    );
+
+    setSheets(prev => prev.map(s =>
+      s.id === activeSheetId ? { ...s, columns: updatedColumns } : s,
+    ));
+
+    handleSaveColumns(updatedColumns, { silent: true });
+  };
+
+  const handleColumnReorder = (activeId: string, overId: string) => {
+    if (!activeSheet) {
+      return;
+    }
+
+    const oldIndex = activeSheet.columns.findIndex(c => c.id === activeId);
+    const newIndex = activeSheet.columns.findIndex(c => c.id === overId);
+
+    if (oldIndex !== -1 && newIndex !== -1) {
+      const newColumns = [...activeSheet.columns];
+      const [movedColumn] = newColumns.splice(oldIndex, 1);
+      if (movedColumn) {
+        newColumns.splice(newIndex, 0, movedColumn);
+
+        setSheets(prev => prev.map(s =>
+          s.id === activeSheetId ? { ...s, columns: newColumns } : s,
+        ));
+
+        handleSaveColumns(newColumns, { silent: true });
+      }
+    }
+  };
+
+  const dndContextId = `dnd-context-${useId()}`;
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      handleColumnReorder(active.id as string, over.id as string);
+    }
   };
 
   const actions = useTableActions({
@@ -1776,30 +1853,39 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                 )
               : (
                   <div className="min-h-full pb-32">
-                    <table className="w-full table-fixed border-collapse">
-                      <TableColumnHeaders
-                        columns={activeSheet.columns}
-                        onAddColumn={activeSheet.sheetType === 'custom' ? columnManagerModal.open : undefined}
-                        onColumnTypeChange={activeSheet.sheetType === 'custom' ? handleColumnTypeChange : undefined}
-                        onColumnNameChange={activeSheet.sheetType === 'custom' ? handleColumnNameChange : undefined}
-                      />
-                      <TableBody
-                        rows={displayRows}
-                        columns={activeSheet.columns}
-                        editingCell={state.editingCell}
-                        isPending={actions.isPending}
-                        onCellChange={actions.handleCellChange}
-                        onStartEditing={actions.startEditing}
-                        onStopEditing={actions.stopEditing}
-                        onDeleteRow={actions.handleDeleteRow}
-                        onAddRow={actions.handleAddRow}
-                        onCellContextMenu={handleCellContextMenu}
-                        onColorChange={handleColorChange}
-                        sheets={sheets}
-                        allSheets={sheets}
-                        currentSheetId={activeSheetId}
-                      />
-                    </table>
+                    <DndContext
+                      id={dndContextId}
+                      sensors={sensors}
+                      collisionDetection={closestCenter}
+                      onDragEnd={handleDragEnd}
+                      modifiers={[restrictToHorizontalAxis]}
+                    >
+                      <table className="w-full table-fixed border-collapse">
+                        <TableColumnHeaders
+                          columns={activeSheet.columns}
+                          onAddColumn={activeSheet.sheetType === 'custom' ? columnManagerModal.open : undefined}
+                          onColumnTypeChange={activeSheet.sheetType === 'custom' ? handleColumnTypeChange : undefined}
+                          onColumnNameChange={activeSheet.sheetType === 'custom' ? handleColumnNameChange : undefined}
+                          onColumnResize={handleColumnResize}
+                        />
+                        <TableBody
+                          rows={displayRows}
+                          columns={activeSheet.columns}
+                          editingCell={state.editingCell}
+                          isPending={actions.isPending}
+                          onCellChange={actions.handleCellChange}
+                          onStartEditing={actions.startEditing}
+                          onStopEditing={actions.stopEditing}
+                          onDeleteRow={actions.handleDeleteRow}
+                          onAddRow={actions.handleAddRow}
+                          onCellContextMenu={handleCellContextMenu}
+                          onColorChange={handleColorChange}
+                          sheets={sheets}
+                          allSheets={sheets}
+                          currentSheetId={activeSheetId}
+                        />
+                      </table>
+                    </DndContext>
                   </div>
                 )}
           </div>

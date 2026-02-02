@@ -21,7 +21,8 @@ export default async function DashboardLayout(props: {
         <div className="flex items-center justify-between">
           {/* Logo */}
           <Link href="/dashboard/" className="mr-6 flex items-center gap-2 transition-opacity hover:opacity-80">
-            <div className="flex items-center gap-2">
+            <div className="relative flex items-center gap-2">
+              <div className="absolute -inset-4 z-[-1] rounded-full bg-purple-600/50 blur-xl" />
               <span className="text-3xl font-bold tracking-tight text-foreground">
                 DataTable
               </span>

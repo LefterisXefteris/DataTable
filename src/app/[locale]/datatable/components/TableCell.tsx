@@ -165,18 +165,16 @@ export const TableCell = React.memo(({
   }
 
   if (isEditing) {
-    // Style for editing cell - keep existing logic but allow bg override if needed (usually editing clears custom bg or overlays it)
-    // For now, let's keep editing look standard but maybe show a hint of the color?
-    // Actually, when editing, we usually want clear visibility. Let's strictly use the editing styles but maybe add a border color?
-    // The requirement is "color the cell".
+    // Style for editing cell - Use clean background for visibility
+    const editingStyle = { backgroundColor: undefined }; // Let class handle it
 
-    // We'll wrap the inner input in the td which can have the background color.
-    const editingStyle = { backgroundColor: backgroundColor ? `${backgroundColor}40` : undefined }; // Lighter opacity when editing
+    // Unified editing class
+    const editingCellClass = 'border-r border-b border-border/30 bg-background px-6 py-2.5 ring-1 ring-primary/20 inset-ring';
 
     if (column.type === 'number') {
       return (
         <td
-          className="border-r border-b border-border/30 bg-accent/10 px-6 py-2.5"
+          className={editingCellClass}
           style={editingStyle}
           onDragOver={(e) => {
             e.preventDefault();
@@ -208,7 +206,7 @@ export const TableCell = React.memo(({
     if (column.type === 'date') {
       return (
         <td
-          className="border-r border-b border-zinc-800/30 bg-blue-500/5 px-6 py-2.5"
+          className={editingCellClass}
           style={editingStyle}
           onDragOver={(e) => {
             e.preventDefault();
@@ -240,7 +238,7 @@ export const TableCell = React.memo(({
       // OR commit on change for better UX. Let's allowing selecting then clicking away or Enter.
       return (
         <td
-          className="border-r border-b border-zinc-800/30 bg-blue-500/5 px-6 py-2.5"
+          className={editingCellClass}
           style={editingStyle}
           onDragOver={(e) => {
             e.preventDefault();
@@ -285,7 +283,7 @@ export const TableCell = React.memo(({
 
       return (
         <td
-          className="border-r border-b border-zinc-800/30 bg-blue-500/5 px-6 py-2.5"
+          className={editingCellClass}
           style={editingStyle}
           onDragOver={(e) => {
             e.preventDefault();
@@ -325,7 +323,7 @@ export const TableCell = React.memo(({
     // Default text input -> Textarea with autocomplete
     return (
       <td
-        className="border-r border-b border-zinc-800/30 bg-blue-500/5 px-6 py-2.5"
+        className={editingCellClass}
         style={editingStyle}
         onDragOver={(e) => {
           e.preventDefault();
