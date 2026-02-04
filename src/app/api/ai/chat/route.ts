@@ -12,6 +12,7 @@ import { NextResponse } from 'next/server';
 
 // Import our new Graph
 import { runAgent } from '@/lib/ai/agent';
+import { handleAgentChat } from '@/lib/chat/agent-chat';
 import { db } from '@/libs/DB';
 import { checkRateLimit, RATE_LIMITS } from '@/middleware/rateLimit';
 import { chatMessages, subscriptions } from '@/models/Schema';
@@ -136,17 +137,33 @@ export async function POST(req: Request) {
       throw new Error('Server configuration error: Missing API Key');
     }
 
-    // Run the LangGraph Agent
+    // Run the LangGraph Agent OR Agent Chat
     let fullResponse = '';
-    try {
-      console.warn('Starting LangGraph agent execution...');
-      const result = await runAgent(langChainMessages, contextMessage);
-      fullResponse = (result && (typeof result.content === 'string' ? result.content : JSON.stringify(result.content))) || '';
-      console.warn('LangGraph agent execution successful.');
-    } catch (agentError: any) {
-      console.error('LangGraph Agent Error:', agentError);
-      // Fallback or re-throw. Re-throwing to be handled by outer catch.
-      throw new Error(`Agent execution failed: ${agentError.message}`);
+
+    // Try Agent Chat (E-commerce tools) first
+    const lastUserMsg = validMessages.filter((m: any) => m.role === 'user').pop();
+    const userMessageContent = lastUserMsg ? lastUserMsg.content : '';
+    let handledByAgent = false;
+
+    if (userMessageContent) {
+      const agentResponse = await handleAgentChat(userId, userMessageContent, contextMessage);
+      if (agentResponse) {
+        fullResponse = agentResponse;
+        handledByAgent = true;
+      }
+    }
+
+    if (!handledByAgent) {
+      try {
+        console.warn('Starting LangGraph agent execution...');
+        const result = await runAgent(langChainMessages, contextMessage);
+        fullResponse = (result && (typeof result.content === 'string' ? result.content : JSON.stringify(result.content))) || '';
+        console.warn('LangGraph agent execution successful.');
+      } catch (agentError: any) {
+        console.error('LangGraph Agent Error:', agentError);
+        // Fallback or re-throw. Re-throwing to be handled by outer catch.
+        throw new Error(`Agent execution failed: ${agentError.message}`);
+      }
     }
 
     // --- SAVE TO DB ---

@@ -1,8 +1,10 @@
 import {
   BarChart3,
+  Bot,
   Database,
   Globe2,
   Layout,
+  MessageCircle,
   ShieldCheck,
   Zap,
 } from 'lucide-react';
@@ -38,6 +40,16 @@ const features = [
     icon: BarChart3,
     title: 'Visual Analytics',
     description: 'Turn your raw data into insightful charts and dashboards instantly.',
+  },
+  {
+    icon: Bot,
+    title: 'AI Assistant',
+    description: 'Ask questions about your data and get instant answers powered by AI.',
+  },
+  {
+    icon: MessageCircle,
+    title: 'WhatsApp Integration',
+    description: 'Send messages directly from your spreadsheet to keep your team in the loop.',
   },
 ];
 

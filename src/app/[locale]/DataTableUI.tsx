@@ -42,6 +42,7 @@ const ColumnManagerModal = dynamic(() => import('@/components/ColumnManagerModal
 const CalendarView = dynamic(() => import('@/components/CalendarView').then(mod => mod.CalendarView));
 const DataTableChat = dynamic(() => import('@/components/DataTableChat').then(mod => mod.DataTableChat));
 const DeleteConfirmationModal = dynamic(() => import('@/components/DeleteConfirmationModal').then(mod => mod.DeleteConfirmationModal));
+const ConnectionsModal = dynamic(() => import('@/components/ConnectionsModal').then(mod => mod.ConnectionsModal));
 
 export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] }) => {
   // Initialize with server-provided sheets or empty array
@@ -95,8 +96,20 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
   const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
   const [showChatSidebar, setShowChatSidebar] = useState(false);
   const [showTemplatesModal, setShowTemplatesModal] = useState(false);
+  const [showConnectionsModal, setShowConnectionsModal] = useState(false);
+  const [userIntegrations, setUserIntegrations] = useState<any[]>([]);
 
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; rowId: string | number; columnId: string } | null>(null);
+
+  // Fetch integrations when modal opens
+  useEffect(() => {
+    if (showConnectionsModal) {
+      fetch('/api/integrations')
+        .then(res => res.json())
+        .then(data => setUserIntegrations(data))
+        .catch(err => console.error('Failed to fetch integrations', err));
+    }
+  }, [showConnectionsModal]);
 
   // Sync viewMode with active sheet type
   useEffect(() => {
@@ -1034,14 +1047,20 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
           onSave={actions.handleSave}
           onExport={handleExportToExcel}
           onImageUpload={activeSheet?.sheetType === 'custom' ? () => setShowImageUploadModal(true) : undefined}
-          onManageColumns={columnManagerModal.open}
           onChatToggle={() => setShowChatSidebar(!showChatSidebar)}
           onOpenTemplates={() => setShowTemplatesModal(true)}
-          onSelectColor={activeSheet?.sheetType === 'custom' ? handleColorSelect : undefined}
+          onOpenConnections={() => setShowConnectionsModal(true)}
 
-          onSendWhatsApp={() => setShowWhatsAppModal(true)}
           viewMode={activeSheet?.sheetType === 'calendar' ? viewMode : undefined}
         />
+
+        {showConnectionsModal && (
+          <ConnectionsModal
+            isOpen={showConnectionsModal}
+            onCloseAction={() => setShowConnectionsModal(false)}
+            userIntegrations={userIntegrations}
+          />
+        )}
 
         {showTemplatesModal && (
           <TemplatesModal

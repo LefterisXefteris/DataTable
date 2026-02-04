@@ -6,7 +6,7 @@
  *
  * Important: All tables MUST have userId for multi-tenant isolation!
  */
-import { bigint, date, doublePrecision, foreignKey, index, jsonb, pgTable, serial, text, timestamp, varchar } from 'drizzle-orm/pg-core';
+import { bigint, boolean, date, doublePrecision, foreignKey, index, jsonb, pgTable, serial, text, timestamp, varchar } from 'drizzle-orm/pg-core';
 
 /**
  * Categories Table
@@ -205,4 +205,188 @@ export const teamMembers = pgTable('TeamMembers', {
   index('TeamMembers_teamId_idx').on(table.teamId),
   index('TeamMembers_userId_idx').on(table.userId),
 ]);
+/**
+ * Integrations Table
+ * Stores connected 3rd party services (Shopify, Gorgias, etc.)
+ */
+export const integrations = pgTable('integrations', {
+  id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+  userId: varchar('user_id', { length: 255 }).notNull(), // No FK to users table as it's Clerk managed
+
+  // Integration type: 'shopify', 'gorgias', 'klaviyo', 'shipstation', etc.
+  provider: text('provider').notNull(),
+
+  // Display name (e.g., "My Shopify Store")
+  name: text('name'),
+
+  // Provider-specific identifier (e.g., Shopify shop domain)
+  externalId: text('external_id'),
+
+  // OAuth tokens (encrypted in production)
+  accessToken: text('access_token').notNull(),
+  refreshToken: text('refresh_token'),
+  tokenExpiresAt: timestamp('token_expires_at'),
+
+  // Scopes granted
+  scopes: text('scopes').array(),
+
+  // Provider-specific metadata
+  metadata: jsonb('metadata').$type<Record<string, unknown>>(),
+
+  // Status
+  isActive: boolean('is_active').default(true),
+
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+}, table => [
+  index('integrations_userId_idx').on(table.userId),
+]);
+
+/**
+ * Tools Table
+ * Available tools for each integration (e.g., getOrder, replyToTicket)
+ */
+export const tools = pgTable('tools', {
+  id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+
+  // Which integration this tool belongs to
+  provider: text('provider').notNull(), // 'shopify', 'gorgias', etc.
+
+  // Tool identifier
+  name: text('name').notNull(), // 'getOrder', 'replyToTicket', etc.
+  displayName: text('display_name').notNull(),
+  description: text('description').notNull(),
+
+  // JSON Schema for tool parameters (for LLM function calling)
+  parametersSchema: jsonb('parameters_schema').$type<Record<string, unknown>>().notNull(),
+
+  // Which scopes are required to use this tool
+  requiredScopes: text('required_scopes').array(),
+
+  // Category for UI grouping
+  category: text('category'), // 'orders', 'customers', 'support', 'inventory'
+
+  isActive: boolean('is_active').default(true),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+/**
+ * Agent Templates Table
+ * Pre-configured agent types (WISMO, Inventory, etc.)
+ */
+export const agentTemplates = pgTable('agent_templates', {
+  id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+
+  // Template identifier
+  slug: text('slug').notNull().unique(), // 'wismo', 'inventory-reorder', 'weekly-review'
+  name: text('name').notNull(),
+  description: text('description').notNull(),
+
+  // Which integrations are required
+  requiredIntegrations: text('required_integrations').array().notNull(),
+
+  // Which tools this agent can use
+  allowedTools: text('allowed_tools').array().notNull(),
+
+  // System prompt for the agent
+  systemPrompt: text('system_prompt').notNull(),
+
+  // Default configuration
+  defaultConfig: jsonb('default_config').$type<{
+    triggerType: 'manual' | 'webhook' | 'scheduled';
+    triggerConfig?: Record<string, unknown>;
+    humanInLoop: boolean;
+  }>(),
+
+  // Category for UI
+  category: text('category'), // 'support', 'inventory', 'analytics', 'marketing'
+
+  isActive: boolean('is_active').default(true),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+/**
+ * Agents Table
+ * specific agent instances configured by users
+ */
+export const agents = pgTable('agents', {
+  id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+  userId: varchar('user_id', { length: 255 }).notNull(),
+
+  // Which template this is based on (nullable for custom agents)
+  templateId: text('template_id').references(() => agentTemplates.id),
+
+  // Agent details
+  name: text('name').notNull(),
+  description: text('description'),
+
+  // Which of user's integrations this agent can access
+  integrationIds: text('integration_ids').array().notNull(),
+
+  // Override or custom system prompt
+  systemPrompt: text('system_prompt'),
+
+  // Configuration
+  config: jsonb('config').$type<{
+    triggerType: 'manual' | 'webhook' | 'scheduled';
+    triggerConfig?: {
+      webhookEvents?: string[];
+      schedule?: string; // cron expression
+    };
+    humanInLoop: boolean;
+    maxTokens?: number;
+  }>().notNull(),
+
+  // Status
+  isActive: boolean('is_active').default(true),
+
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+}, table => [
+  index('agents_userId_idx').on(table.userId),
+]);
+
+/**
+ * Runs Table
+ * Execution history of agents
+ */
+export const runs = pgTable('runs', {
+  id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+  agentId: text('agent_id').notNull().references(() => agents.id, { onDelete: 'cascade' }),
+  userId: varchar('user_id', { length: 255 }).notNull(),
+
+  // What triggered this run
+  triggerType: text('trigger_type').notNull(), // 'manual', 'webhook', 'scheduled', 'chat'
+  triggerData: jsonb('trigger_data').$type<Record<string, unknown>>(),
+
+  // Status
+  status: text('status').notNull(), // 'pending', 'running', 'completed', 'failed', 'awaiting_approval'
+
+  // Input/Output
+  input: jsonb('input').$type<Record<string, unknown>>(),
+  output: jsonb('output').$type<Record<string, unknown>>(),
+
+  // Execution trace (tool calls, reasoning steps)
+  trace: jsonb('trace').$type<Array<{
+    type: 'thought' | 'tool_call' | 'tool_result' | 'response';
+    timestamp: string;
+    content: unknown;
+  }>>(),
+
+  // Error info if failed
+  error: text('error'),
+
+  // Metrics
+  tokensUsed: jsonb('tokens_used').$type<{ input: number; output: number }>(),
+  durationMs: jsonb('duration_ms').$type<number>(),
+
+  // Timestamps
+  startedAt: timestamp('started_at'),
+  completedAt: timestamp('completed_at'),
+  createdAt: timestamp('created_at').defaultNow(),
+}, table => [
+  index('runs_userId_idx').on(table.userId),
+  index('runs_agentId_idx').on(table.agentId),
+]);
+
 export * from './WhatsappSchema';
