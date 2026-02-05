@@ -29,43 +29,33 @@ export type ExtractionResult = {
 
   /** Reason if rejected */
   rejectionReason?: string;
+
+  /** Suggested sheet name */
+  sheetName?: string;
 };
 
 /**
- * Extracts business data from an image
+ * Extracts business data from one or more images
  *
  * This function uses AI to:
- * 1. Verify the image contains business-relevant data
+ * 1. Verify the image(s) contains business-relevant data
  * 2. Detect what type of data it is
  * 3. Extract column headers and rows
  * 4. Return structured data ready for database
  *
- * @param imageUrl - URL or base64 of the image
+ * @param images - Single URL/base64 string or array of them
  * @returns Extraction result with columns and rows
- *
- * @example
- * ```ts
- * const result = await extractDataFromImage('https://example.com/inventory.jpg');
- *
- * if (result.isBusinessData) {
- *   console.log('Data type:', result.dataType);
- *   console.log('Columns:', result.columns);
- *   console.log('Rows:', result.rows);
- * } else {
- *   console.log('Not business data:', result.rejectionReason);
- * }
- * ```
  */
 export async function extractDataFromImage(
-  imageUrl: string,
-): Promise<ExtractionResult> {
+  images: string | string[],
+): Promise<ExtractionResult[]> {
   try {
     // Check if API key is configured
     if (!process.env.GEMINI_API_KEY) {
-      return {
+      return [{
         isBusinessData: false,
         rejectionReason: 'Gemini API key is not configured. Please add GEMINI_API_KEY to your .env file.',
-      };
+      }];
     }
 
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
@@ -77,26 +67,41 @@ export async function extractDataFromImage(
       },
     });
 
-    // Handle Image Input: Base64 or URL
-    // The previous frontend sends base64 dataUrl: `data:image/jpeg;base64,...`
-    // We need to extract the raw base64 string
-    let base64Data = '';
-    let mimeType = 'image/jpeg';
+    // Normalize input to array
+    const imageUrls = Array.isArray(images) ? images : [images];
 
-    if (imageUrl.startsWith('data:')) {
-      const match = imageUrl.match(/^data:([^;]+);base64,(.+)$/);
-      if (match && match[1] && match[2]) {
-        mimeType = match[1];
-        base64Data = match[2];
+    // Process all images
+    const imageParts = imageUrls.map((url, index) => {
+      let base64Data = '';
+      let mimeType = 'image/jpeg';
+
+      if (url.startsWith('data:')) {
+        const match = url.match(/^data:([^;]+);base64,(.+)$/);
+        if (match && match[1] && match[2]) {
+          mimeType = match[1];
+          base64Data = match[2];
+        }
+      } else {
+        throw new Error(`Invalid image format for image ${index + 1}. Must be base64 data URL.`);
       }
-    } else {
-      // Throw error if it's not data URL, as Gemini needs base64 for 'inlineData' usually
-      // unless we use File API which is more complex here.
-      // Assuming client sends data URL as per FlexibleImageUploadModal logic
-      throw new Error('Invalid image format. Must be base64 data URL.');
-    }
+
+      return {
+        inlineData: {
+          data: base64Data,
+          mimeType,
+        },
+      };
+    });
 
     const prompt = `You are a precise tabular data extraction assistant. Your ONLY job is to extract data from TABLES (rows and columns).
+    
+    You may receive MULTIPLE images.
+    - **RELATED IMAGES (e.g. Page 1 & 2 of same list):** MERGE them into a SINGLE table object.
+      - **CRITICAL:** When merging, **DO NOT DEDUPLICATE ROWS**.
+      - **APPEND** all rows from all related images into the single table.
+      - Even if rows look identical, **KEEP THEM ALL**.
+    - **UNRELATED IMAGES (e.g. Invoice A and Staff Schedule B):** Extract them as SEPARATE objects in the returned array.
+    - **MIXED:** If you have 3 images, where 2 are related and 1 is different, return 2 objects (one merged, one separate).
 
 CRITICAL RULES - ONLY ACCEPT TABULAR DATA:
 ✅ MUST have CLEAR COLUMNS and ROWS (like a spreadsheet/table)
@@ -113,33 +118,35 @@ STRICT VALIDATION:
 - If data is just a list without columns, REJECT IT
 
 ANTI-HALLUCINATION RULES (CRITICAL):
-⚠️ NEVER make up data - only extract what you can CLEARLY SEE in the image
+⚠️ NEVER make up data - only extract what you can CLEARLY SEE in the images
 ⚠️ If a cell is blank/empty, use empty string "" or null - DO NOT invent values
 ⚠️ If text is unclear or illegible, use "[unclear]" - DO NOT guess
-⚠️ Extract ALL rows you can clearly see (up to 100 rows maximum)
+⚠️ Extract ALL rows you can clearly see from ALL provided images (up to 300 rows maximum)
 
-If the image is NOT tabular data, respond with this JSON:
-{
-  "isBusinessData": false,
-  "rejectionReason": "Not tabular data - must be a table with columns and rows"
-}
+If an image is NOT tabular data, just omit it from valid results or return an object with "isBusinessData": false.
 
-If the image IS tabular data, extract it into this JSON format:
-{
-  "isBusinessData": true,
-  "dataType": "inventory|menu|contacts|products|tasks|employees|clients|suppliers|orders|expenses|sales|other",
-  "confidence": 0.0-1.0,
-  "columns": [
-    {
-      "id": "column_id_camelCase",
-      "name": "Column Name",
-      "type": "text|number|date|dropdown|email|phone|url"
-    }
-  ],
-  "rows": [
-    { "column_id": "value", ... }
-  ]
-}
+OUTPUT FORMAT:
+Always return a JSON ARRAY of objects. Each object represents a distinct table/dataset.
+
+[
+  {
+    "isBusinessData": true,
+    "dataType": "inventory|menu|contacts|products|tasks|employees|clients|suppliers|orders|expenses|sales|other",
+    "sheetName": "Suggested Sheet Name (e.g. 'Inventory List Jan')",
+    "confidence": 0.0-1.0,
+    "columns": [
+      {
+        "id": "column_id_camelCase",
+        "name": "Column Name",
+        "type": "text|number|date|dropdown|email|phone|url"
+      }
+    ],
+    "rows": [
+      { "column_id": "value", ... }
+    ]
+  },
+  ...
+]
 
 Guidelines:
 - Column headers MUST be clearly visible or inferable
@@ -147,22 +154,19 @@ Guidelines:
 - Use clear, descriptive column names based on headers
 - For inventory data, prefer these column IDs: itemName, quantity, unit, status, date, categoryName
 - Column IDs should be camelCase with no spaces
-- Only extract data that is CLEARLY READABLE in the image`;
+- Only extract data that is CLEARLY READABLE in the image
+- If merging multiple images, ensure no duplicate header rows are included in the data rows
+- **REMINDER: DO NOT DEDUPLICATE DATA ROWS.** Capture every single row visible in the tables.`;
 
     const result = await model.generateContent([
       prompt,
-      {
-        inlineData: {
-          data: base64Data,
-          mimeType,
-        },
-      },
+      ...imageParts,
     ]);
 
     const responseText = result.response.text();
 
     // Parse JSON
-    let parsedResult: ExtractionResult;
+    let parsedResult: ExtractionResult | ExtractionResult[];
     try {
       parsedResult = JSON.parse(responseText);
     } catch {
@@ -170,33 +174,32 @@ Guidelines:
       throw new Error('AI returned invalid JSON format');
     }
 
-    // Validate the response
-    if (!parsedResult.isBusinessData) {
-      return {
+    // Normalize to array
+    const resultsArray = Array.isArray(parsedResult) ? parsedResult : [parsedResult];
+
+    // Filter valid results
+    const validResults = resultsArray.filter(res => res.isBusinessData && res.columns && res.rows && res.rows.length > 0);
+
+    if (validResults.length === 0) {
+      // If specific rejection reason exists in the first result, prioritize it
+      const reason = resultsArray[0]?.rejectionReason || 'No valid tabular data found in the images.';
+      return [{
         isBusinessData: false,
-        rejectionReason: parsedResult.rejectionReason || 'Not business data',
-      };
+        rejectionReason: reason,
+      }];
     }
 
-    // Additional validation
-    if (!parsedResult.columns || !parsedResult.rows || parsedResult.rows.length === 0) {
-      return {
-        isBusinessData: false,
-        rejectionReason: 'No valid data could be extracted from the image',
-      };
-    }
-
-    return parsedResult;
+    return validResults;
   } catch (error) {
     console.error('Error extracting data from image:', error);
 
     // Return error as non-business data
-    return {
+    return [{
       isBusinessData: false,
       rejectionReason: error instanceof Error
         ? `Failed to process image: ${error.message}`
         : 'Failed to process image',
-    };
+    }];
   }
 }
 
@@ -210,8 +213,8 @@ Guidelines:
  *
  * @returns Estimated cost in USD
  */
-export function estimateExtractionCost(): number {
-  const inputTokens = 500 + 85; // System prompt + image
+export function estimateExtractionCost(imageCount: number = 1): number {
+  const inputTokens = 500 + (85 * imageCount); // System prompt + images
   const outputTokens = 800; // Estimated output
 
   const inputCost = (inputTokens / 1_000_000) * 0.15;

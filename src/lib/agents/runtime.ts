@@ -203,7 +203,7 @@ export async function executeTool(
   }
 
   const { tool, integrationRecord } = entry;
-  // Metadata includes implementation specific info like shop URL
+  // Metadata includes implementation specific info like restaurant ID
   const metadata = integrationRecord.metadata as Record<string, unknown>;
   const accessToken = integrationRecord.accessToken;
 

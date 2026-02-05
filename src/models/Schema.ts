@@ -207,19 +207,19 @@ export const teamMembers = pgTable('TeamMembers', {
 ]);
 /**
  * Integrations Table
- * Stores connected 3rd party services (Shopify, Gorgias, etc.)
+ * Stores connected 3rd party services (OpenTable, Resy, etc.)
  */
 export const integrations = pgTable('integrations', {
   id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
   userId: varchar('user_id', { length: 255 }).notNull(), // No FK to users table as it's Clerk managed
 
-  // Integration type: 'shopify', 'gorgias', 'klaviyo', 'shipstation', etc.
+  // Integration type: 'opentable', 'resy', etc.
   provider: text('provider').notNull(),
 
-  // Display name (e.g., "My Shopify Store")
+  // Display name (e.g., "Main Location")
   name: text('name'),
 
-  // Provider-specific identifier (e.g., Shopify shop domain)
+  // Provider-specific identifier (e.g., Restaurant ID)
   externalId: text('external_id'),
 
   // OAuth tokens (encrypted in production)
@@ -250,7 +250,7 @@ export const tools = pgTable('tools', {
   id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
 
   // Which integration this tool belongs to
-  provider: text('provider').notNull(), // 'shopify', 'gorgias', etc.
+  provider: text('provider').notNull(), // 'opentable', etc.
 
   // Tool identifier
   name: text('name').notNull(), // 'getOrder', 'replyToTicket', etc.

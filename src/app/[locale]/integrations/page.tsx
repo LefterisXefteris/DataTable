@@ -6,30 +6,12 @@ import { db } from '@/libs/DB';
 import { integrations } from '@/models/Schema';
 
 const AVAILABLE_INTEGRATIONS = [
-  // {
-  //   provider: 'shopify',
-  //   name: 'Shopify',
-  //   description: 'Connect your Shopify store to access orders, products, and inventory',
-  //   icon: '/icons/shopify.svg', // Ensure these icons exist or use placeholders
-  //   requiredFields: ['shop'], // shop domain needed before OAuth
-  // },
   {
-    provider: 'gorgias',
-    name: 'Gorgias',
-    description: 'Connect Gorgias to automate customer support responses',
-    icon: '/icons/gorgias.svg',
-  },
-  {
-    provider: 'klaviyo',
-    name: 'Klaviyo',
-    description: 'Connect Klaviyo for email marketing automation and analytics',
-    icon: '/icons/klaviyo.svg',
-  },
-  {
-    provider: 'shipstation',
-    name: 'ShipStation',
-    description: 'Connect ShipStation for shipping and tracking information',
-    icon: '/icons/shipstation.svg',
+    provider: 'opentable',
+    name: 'OpenTable',
+    description: 'Connect your restaurant to manage reservations and guest data.',
+    icon: '/icons/opentable.svg',
+    status: 'available',
   },
 ];
 

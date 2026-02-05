@@ -1,7 +1,7 @@
 export type Integration = {
   provider: string;
-  getAuthUrl: (state: string, shop?: string) => string;
-  handleCallback: (code: string, shop?: string) => Promise<{
+  getAuthUrl: (state: string, context?: string) => string;
+  handleCallback: (code: string, context?: string) => Promise<{
     accessToken: string;
     refreshToken?: string;
     expiresAt?: Date;

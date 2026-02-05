@@ -44,13 +44,14 @@ export async function POST(request: Request) {
     const dataUrl = `data:${mimeType};base64,${base64}`;
 
     // Step 5: Extract data using AI
-    const result = await extractDataFromImage(dataUrl);
+    const results = await extractDataFromImage(dataUrl);
+    const result = results[0];
 
-    // Step 6: If not business data, return rejection
-    if (!result.isBusinessData) {
+    // Step 6: If not business data or no result, return rejection
+    if (!result || !result.isBusinessData) {
       return NextResponse.json({
         isBusinessData: false,
-        rejectionReason: result.rejectionReason,
+        rejectionReason: result?.rejectionReason || 'No data found',
       }, { status: 400 });
     }
 
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
       confidence: result.confidence,
       columns: result.columns,
       rows: result.rows,
-      suggestedName: generateSheetName(result.dataType || 'Data'),
+      suggestedName: result.sheetName || generateSheetName(result.dataType || 'Data'),
     });
   } catch (err) {
     console.error('Error in extract-from-image:', err);

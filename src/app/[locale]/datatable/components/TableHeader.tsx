@@ -1,4 +1,4 @@
-import { AlertCircle, CalendarDays, Camera, CheckCircle2, Cloud, Download, LayoutTemplate, Loader2, Sparkles, Table as TableIcon } from 'lucide-react';
+import { AlertCircle, CalendarDays, CheckCircle2, Cloud, Download, LayoutTemplate, Loader2, Sparkles, Table as TableIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
@@ -84,10 +84,10 @@ export const TableHeader = ({
               variant="outline"
               size="sm"
               onClick={onImageUpload}
-              className="h-8 border-border bg-muted/20 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              className="group h-8 border-indigo-200 bg-indigo-50 text-indigo-700 shadow-xs hover:border-indigo-300 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/30 dark:text-indigo-300 dark:hover:bg-indigo-950/50"
             >
-              <Camera className="mr-2 h-3.5 w-3.5" />
-              <span className="hidden text-xs sm:inline">Photo</span>
+              <Sparkles className="mr-2 h-3.5 w-3.5 transition-transform group-hover:scale-110" />
+              <span className="hidden text-xs font-semibold sm:inline">AI Import</span>
             </Button>
           )}
 

@@ -15,43 +15,44 @@ export async function POST(req: Request) {
     // Step 1: Check authentication
     await requireAuth();
 
-    // Step 2: Get the image
-    const { image } = await req.json();
+    // Step 2: Get the image(s)
+    const { image, images } = await req.json();
 
-    if (!image) {
+    // Support both single 'image' (legacy) and 'images' array (new)
+    const imagesToProcess = images || (image ? [image] : []);
+
+    if (!imagesToProcess || imagesToProcess.length === 0) {
       return NextResponse.json(
-        error('No image provided'),
+        error('No images provided'),
         { status: 400 },
       );
     }
 
     // Step 3: Extract data using AI service
-    const result = await extractDataFromImage(image);
+    const results = await extractDataFromImage(imagesToProcess);
 
-    // Step 4: Check if it's business data
-    if (!result.isBusinessData) {
+    // Step 4: Validate results
+    // If we have at least one valid business data result
+    const validResults = results.filter(r => r.isBusinessData);
+
+    if (validResults.length === 0) {
+      const firstError = results[0]?.rejectionReason || 'Not business data';
       return NextResponse.json(
-        error(result.rejectionReason || 'Not business data'),
+        error(firstError),
         { status: 400 },
       );
     }
 
-    // Step 5: Validate we have data
-    if (!result.rows || result.rows.length === 0) {
-      return NextResponse.json(
-        error('No items found in the image. Please ensure the image is clear and contains inventory items.'),
-        { status: 400 },
-      );
-    }
-
-    // Step 6: Return the dynamic columns and rows detected by AI
+    // Step 5: Return the array of results
+    // The frontend will receive { success: true, data: ExtractionResult[] }
     return NextResponse.json(
-      success({
+      success(validResults.map(result => ({
         columns: result.columns || [],
-        rows: result.rows,
+        rows: result.rows || [],
         dataType: result.dataType,
         confidence: result.confidence || 0.9,
-      }),
+        sheetName: result.sheetName,
+      }))),
     );
   } catch (err: any) {
     console.error('Error parsing inventory image:', err);

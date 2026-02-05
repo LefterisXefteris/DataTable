@@ -65,6 +65,7 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "drizzle-orm": "^0.45.1",
+    "framer-motion": "^12.31.2",
     "hot-formula-parser": "^4.0.0",
     "html2canvas": "^1.4.1",
     "lucide-react": "^0.562.0",

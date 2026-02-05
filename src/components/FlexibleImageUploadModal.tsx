@@ -1,11 +1,24 @@
 'use client';
 
 import type { ColumnDefinition } from '@/app/[locale]/datatable/types';
-import { CheckCircle2, FileImage, Loader2, Upload, X } from 'lucide-react';
+import { CheckCircle2, FileText, Loader2, Plus, Trash2, Upload } from 'lucide-react';
 import Image from 'next/image';
 import { useRef, useState } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 
 type ExtractedData = {
+  id?: string;
   columns: ColumnDefinition[];
   rows: Record<string, any>[];
   dataType?: string;
@@ -14,32 +27,55 @@ type ExtractedData = {
 };
 
 type FlexibleImageUploadModalProps = {
-  onClose: () => void;
-  onConfirm: (data: ExtractedData, mode: 'create' | 'merge') => void;
+  onCloseAction: () => void;
+  onConfirmAction: (data: ExtractedData, mode: 'create' | 'merge') => void;
   activeSheetName?: string;
 };
 
-export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }: FlexibleImageUploadModalProps) {
-  const [selectedImage, setSelectedImage] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+export function FlexibleImageUploadModal({ onCloseAction, onConfirmAction, activeSheetName }: FlexibleImageUploadModalProps) {
+  const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [extractedData, setExtractedData] = useState<ExtractedData | null>(null);
+  const [extractedResults, setExtractedResults] = useState<ExtractedData[] | null>(null);
+  const [activeResultIndex, setActiveResultIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [sheetName, setSheetName] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const MAX_IMAGES = 12;
+
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setSelectedImage(file);
-      const url = URL.createObjectURL(file);
-      setPreviewUrl(url);
-      setError(null);
-      setExtractedData(null);
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) {
+      return;
+    }
+
+    if (selectedImages.length + files.length > MAX_IMAGES) {
+      setError(`You can only upload up to ${MAX_IMAGES} images.`);
+      return;
+    }
+
+    const newPreviews = files.map(file => URL.createObjectURL(file));
+    setSelectedImages(prev => [...prev, ...files]);
+    setPreviews(prev => [...prev, ...newPreviews]);
+    setError(null);
+    setExtractedResults(null);
+    setActiveResultIndex(0);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
     }
   };
 
-  // Helper to compress image before upload
+  const removeImage = (index: number) => {
+    setSelectedImages(prev => prev.filter((_, i) => i !== index));
+    setPreviews((prev) => {
+      URL.revokeObjectURL(prev[index]!);
+      return prev.filter((_, i) => i !== index);
+    });
+    setExtractedResults(null);
+    setActiveResultIndex(0);
+  };
+
   const compressImage = async (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
       const img = new window.Image();
@@ -48,8 +84,6 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
         const canvas = document.createElement('canvas');
         let width = img.width;
         let height = img.height;
-
-        // Max dimension 2048px (standard for GPT-4o Vision optimization)
         const MAX_DIMENSION = 2048;
         if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
           if (width > height) {
@@ -60,7 +94,6 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
             height = MAX_DIMENSION;
           }
         }
-
         canvas.width = width;
         canvas.height = height;
         const ctx = canvas.getContext('2d');
@@ -68,22 +101,17 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
           reject(new Error('Failed to get canvas context'));
           return;
         }
-
-        // Draw white background (prevent transparency issues)
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
-
-        // Compress to JPEG at 0.7 quality (good balance)
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
-        resolve(dataUrl);
+        resolve(canvas.toDataURL('image/jpeg', 0.7));
       };
       img.onerror = () => reject(new Error('Image load failed'));
     });
   };
 
   const handleProcessImage = async () => {
-    if (!selectedImage) {
+    if (selectedImages.length === 0) {
       return;
     }
 
@@ -91,356 +119,399 @@ export function FlexibleImageUploadModal({ onClose, onConfirm, activeSheetName }
     setError(null);
 
     try {
-      // Compress image client-side to avoid payload limits
-      const base64Image = await compressImage(selectedImage);
-
-      // Use absolute path to avoid locale prefix issues
+      const compressedImages = await Promise.all(selectedImages.map(compressImage));
       const apiUrl = `${window.location.origin}/api/inventory/parse-image`;
+
       const response = await fetch(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: base64Image }),
+        body: JSON.stringify({ images: compressedImages }),
       });
 
-      // Check if response is OK
       if (!response.ok) {
         let errorText = await response.text();
-        console.error('API Error Response:', errorText);
-
-        // Identify common errors
         if (response.status === 413) {
-          errorText = 'Image is still too large. Please try a smaller image.';
+          errorText = 'Images are too large.';
         } else if (response.status === 504) {
-          errorText = 'Processing timed out. The table might be too complex.';
+          errorText = 'Processing timed out.';
         }
-
         setError(`Error (${response.status}): ${errorText.substring(0, 100)}`);
         return;
       }
 
-      // Get response text first
       const responseText = await response.text();
-
-      // Try to parse JSON
       let data;
       try {
         data = JSON.parse(responseText);
       } catch {
-        console.error('JSON Parse Error. Response was:', responseText);
-        setError('Server returned invalid response. Check console for details.');
+        setError('Server returned invalid response.');
         return;
       }
 
-      // Handle the response
       if (data.success && data.data) {
-        const extractedResult = {
-          columns: data.data.columns || [],
-          rows: (data.data.rows || []).map((row: any, index: number) => ({
-            ...row,
-            _id: `temp-${Date.now()}-${index}`,
-          })),
-          dataType: data.data.dataType,
-          confidence: data.data.confidence,
-        };
-        setExtractedData(extractedResult);
+        // Ensure data.data is an array
+        const resultsArray = Array.isArray(data.data) ? data.data : [data.data];
 
-        // Generate default sheet name (avoid colons for Excel compatibility)
-        const now = new Date();
-        const day = String(now.getDate()).padStart(2, '0');
-        const month = now.toLocaleString('en-GB', { month: 'short' });
-        const hour = String(now.getHours()).padStart(2, '0');
-        const minute = String(now.getMinutes()).padStart(2, '0');
-        const timestamp = `${day} ${month} ${hour}h${minute}`;
-        const defaultName = `${extractedResult.dataType || 'Custom'} - ${timestamp}`;
-        setSheetName(defaultName);
+        const processedResults: ExtractedData[] = resultsArray.map((res: any, idx: number) => {
+          // Generate default name
+          const now = new Date();
+          const day = String(now.getDate()).padStart(2, '0');
+          const month = now.toLocaleString('en-GB', { month: 'short' });
+          const hour = String(now.getHours()).padStart(2, '0');
+          const minute = String(now.getMinutes()).padStart(2, '0');
+          const timestamp = `${day} ${month} ${hour}h${minute}`;
+          const defaultName = res.sheetName || `${res.dataType || 'Sheet'} ${idx + 1} - ${timestamp}`;
+
+          return {
+            id: `sheet-${Date.now()}-${idx}`,
+            columns: res.columns || [],
+            rows: (res.rows || []).map((row: any, rIdx: number) => ({
+              ...row,
+              _id: `temp-${Date.now()}-${idx}-${rIdx}`,
+            })),
+            dataType: res.dataType,
+            confidence: res.confidence,
+            sheetName: defaultName,
+          };
+        });
+
+        setExtractedResults(processedResults);
+        setActiveResultIndex(0);
       } else {
-        setError(data.error || 'Failed to process image. Please ensure the image contains business-related data.');
+        setError(data.error || 'Failed to process images.');
       }
     } catch (err) {
-      setError('Error processing image. Please try again.');
-      console.error('Image processing error:', err);
+      setError('Error processing images. Please try again.');
+      console.error(err);
     } finally {
       setIsProcessing(false);
     }
   };
 
   const handleConfirm = (mode: 'create' | 'merge') => {
-    if (extractedData) {
-      if (mode === 'create' && !sheetName.trim()) {
+    if (extractedResults && extractedResults.length > 0) {
+      // Validate names
+      const hasEmptyNames = extractedResults.some(r => !r.sheetName?.trim());
+      if (mode === 'create' && hasEmptyNames) {
+        setError('Please provide a name for all sheets.');
         return;
       }
 
-      onConfirm({ ...extractedData, sheetName: mode === 'create' ? sheetName.trim() : undefined }, mode);
-      onClose();
+      // Casting to any to ensure compatibility with parent component which expects array
+      onConfirmAction(extractedResults as any, mode);
+      onCloseAction();
     }
   };
 
-  const handleRemoveRow = (index: number) => {
-    if (extractedData) {
-      setExtractedData({
-        ...extractedData,
-        rows: extractedData.rows.filter((_, i) => i !== index),
-      });
+  const handleRemoveRow = (resultIndex: number, rowIndex: number) => {
+    if (extractedResults) {
+      const newResults = [...extractedResults];
+      if (newResults[resultIndex]) {
+        newResults[resultIndex]!.rows = newResults[resultIndex]!.rows.filter((_, i) => i !== rowIndex);
+        setExtractedResults(newResults);
+      }
     }
   };
 
-  const handleEditCell = (rowIndex: number, columnId: string, value: any) => {
-    if (extractedData) {
-      setExtractedData({
-        ...extractedData,
-        rows: extractedData.rows.map((row, i) =>
+  const handleEditCell = (resultIndex: number, rowIndex: number, columnId: string, value: any) => {
+    if (extractedResults) {
+      const newResults = [...extractedResults];
+      if (newResults[resultIndex]) {
+        newResults[resultIndex]!.rows = newResults[resultIndex]!.rows.map((row, i) =>
           i === rowIndex ? { ...row, [columnId]: value } : row,
-        ),
-      });
+        );
+        setExtractedResults(newResults);
+      }
     }
   };
+
+  const handleSheetNameChange = (index: number, name: string) => {
+    if (extractedResults) {
+      const newResults = [...extractedResults];
+      if (newResults[index]) {
+        newResults[index]!.sheetName = name;
+        setExtractedResults(newResults);
+      }
+    }
+  };
+
+  const activeResult = extractedResults ? extractedResults[activeResultIndex] : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-      <div className="relative max-h-[90vh] w-full max-w-6xl overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl">
-        {/* Header */}
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-semibold tracking-tight text-foreground">Import Data from Image</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              AI automatically detects columns and extracts data from your photos.
-            </p>
+    <Dialog open onOpenChange={open => !open && onCloseAction()}>
+      <DialogContent className="flex max-h-[90vh] max-w-6xl flex-col overflow-hidden p-6 outline-none">
+        <DialogHeader className="mb-2 shrink-0">
+          <DialogTitle className="text-xl">Import Data from Images</DialogTitle>
+          <DialogDescription>
+            Extract tabular data from up to
+            {' '}
+            {MAX_IMAGES}
+            {' '}
+            images.
+          </DialogDescription>
+        </DialogHeader>
 
-            <div className="mt-3 flex flex-wrap gap-2">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
+          {/* Header Controls */}
+          <div className="flex shrink-0 items-center justify-between">
+            <div className="flex flex-wrap gap-2">
               {['Spreadsheets', 'Handwritten Tables', 'Invoices', 'Receipts'].map(item => (
-                <span key={item} className="inline-flex items-center rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground ring-1 ring-border ring-inset">
+                <Badge key={item} variant="secondary" className="font-normal">
                   {item}
-                </span>
+                </Badge>
               ))}
             </div>
-
-            <div className="mt-4 flex items-center gap-2 rounded-md bg-blue-500/10 px-3 py-2 text-xs text-blue-400 ring-1 ring-blue-500/20 ring-inset">
-              <span className="text-base">📄</span>
-              <span className="font-medium">Creates a new custom sheet with extracted data</span>
-            </div>
           </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
 
-        {/* Upload Area */}
-        {!previewUrl
-          ? (
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => fileInputRef.current?.click()}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    fileInputRef.current?.click();
-                  }
-                }}
-                className="cursor-pointer rounded-xl border-2 border-dashed border-border bg-muted/50 p-12 text-center transition-all hover:border-red-500/50 hover:bg-muted"
-              >
-                <Upload className="mx-auto h-16 w-16 text-muted-foreground" />
-                <p className="mt-4 text-lg font-medium text-foreground">Click to upload image</p>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  PNG, JPG up to 5MB
-                </p>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageSelect}
-                  className="hidden"
-                />
-              </div>
-            )
-          : (
-              <div className="space-y-6">
-                {/* Image Preview */}
-                <div className="relative rounded-xl border border-border bg-card p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <FileImage className="h-4 w-4" />
-                      <span>{selectedImage?.name}</span>
-                    </div>
-                    <button
-                      onClick={() => {
-                        setPreviewUrl(null);
-                        setSelectedImage(null);
-                        setExtractedData(null);
-                      }}
-                      className="text-sm text-red-500 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300"
-                    >
-                      Change Image
-                    </button>
-                  </div>
-                  <div className="relative h-64 w-full">
-                    <Image
-                      src={previewUrl}
-                      alt="Preview"
-                      fill
-                      className="rounded-lg object-contain"
-                    />
-                  </div>
+          {!extractedResults && !isProcessing && previews.length === 0
+            ? (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => fileInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  className="cursor-pointer rounded-xl border-2 border-dashed border-border bg-muted/50 p-12 text-center transition-all hover:border-primary/50 hover:bg-muted"
+                >
+                  <Upload className="mx-auto h-16 w-16 text-muted-foreground" />
+                  <p className="mt-4 text-lg font-medium">Click to upload images</p>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    PNG, JPG up to 5MB each. Max
+                    {' '}
+                    {MAX_IMAGES}
+                    {' '}
+                    images.
+                  </p>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleImageSelect}
+                    className="hidden"
+                  />
                 </div>
-
-                {/* Process Button */}
-                {!extractedData && !isProcessing && (
-                  <button
-                    onClick={handleProcessImage}
-                    disabled={isProcessing}
-                    className="w-full rounded-lg bg-linear-to-r from-red-600 to-red-700 px-6 py-3 font-medium text-white shadow-lg shadow-red-500/30 transition-all hover:from-red-500 hover:to-red-600 disabled:opacity-50"
-                  >
-                    Process Image with AI
-                  </button>
-                )}
-
-                {/* Processing State */}
-                {isProcessing && (
-                  <div className="rounded-xl border border-border bg-card p-8 text-center">
-                    <Loader2 className="mx-auto h-12 w-12 animate-spin text-red-500" />
-                    <p className="mt-4 text-lg font-medium text-foreground">AI is analyzing your image...</p>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      Detecting columns and extracting data with gpt-4o-mini
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      This usually takes 2-4 seconds
-                    </p>
-                  </div>
-                )}
-
-                {/* Error State */}
-                {error && (
-                  <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-center">
-                    <p className="text-sm text-red-500 dark:text-red-400">{error}</p>
-                  </div>
-                )}
-
-                {/* Extracted Data */}
-                {extractedData && extractedData.rows.length > 0 && (
-                  <div className="rounded-xl border border-border bg-card p-6">
-                    <div className="mb-4 flex items-center gap-2">
-                      <CheckCircle2 className="h-5 w-5 text-green-500" />
-                      <h3 className="text-lg font-semibold text-foreground">
-                        Found
-                        {' '}
-                        {extractedData.rows.length}
-                        {' '}
-                        rows with
-                        {' '}
-                        {extractedData.columns.length}
-                        {' '}
-                        columns
-                      </h3>
-                      {extractedData.dataType && (
-                        <span className="ml-auto rounded-full bg-blue-500/10 px-3 py-1 text-xs text-blue-400">
-                          {extractedData.dataType}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="max-h-96 overflow-auto">
-                      <table className="w-full">
-                        <thead className="sticky top-0 bg-secondary">
-                          <tr>
-                            {extractedData.columns.map(col => (
-                              <th
-                                key={col.id}
-                                className="border-b border-border px-3 py-2 text-left text-sm font-medium text-muted-foreground"
-                              >
-                                {col.name}
-                                <span className="ml-1 text-xs text-muted-foreground/70">
-                                  (
-                                  {col.type}
-                                  )
-                                </span>
-                              </th>
-                            ))}
-                            <th className="border-b border-border px-3 py-2 text-right text-sm font-medium text-muted-foreground">
-                              Actions
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {extractedData.rows.map((row, rowIndex) => (
-                            <tr key={row._id || `row-${rowIndex}`} className="border-b border-border/50">
-                              {extractedData.columns.map(col => (
-                                <td key={`cell-${row._id}-${col.id}`} className="px-3 py-2">
-                                  <input
-                                    type={col.type === 'number' ? 'number' : 'text'}
-                                    value={row[col.id] || ''}
-                                    onChange={e =>
-                                      handleEditCell(
-                                        rowIndex,
-                                        col.id,
-                                        col.type === 'number' ? Number(e.target.value) : e.target.value,
-                                      )}
-                                    className="w-full rounded border border-input bg-background px-2 py-1 text-sm text-foreground focus:ring-1 focus:ring-ring focus:outline-none"
-                                  />
-                                </td>
-                              ))}
-                              <td className="px-3 py-2 text-right">
-                                <button
-                                  onClick={() => handleRemoveRow(rowIndex)}
-                                  className="rounded p-1 text-red-500 hover:bg-red-500/10 dark:text-red-400"
-                                >
-                                  <X className="h-4 w-4" />
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    {/* Sheet Name Input */}
-                    <div className="mt-6">
-                      <label htmlFor="sheetNameInput" className="mb-2 block text-sm font-medium text-muted-foreground">
-                        Sheet Name
-                      </label>
-                      <input
-                        id="sheetNameInput"
-                        type="text"
-                        value={sheetName}
-                        onChange={e => setSheetName(e.target.value)}
-                        placeholder="Enter sheet name..."
-                        className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-foreground placeholder-muted-foreground focus:border-red-500 focus:ring-1 focus:ring-red-500 focus:outline-none"
-                      />
-                    </div>
-
-                    <div className="mt-4 flex gap-3">
-                      <button
-                        onClick={onClose}
-                        className="flex-1 rounded-lg border border-border bg-secondary px-6 py-3 font-medium text-secondary-foreground transition-all hover:bg-secondary/80"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={() => handleConfirm('create')}
-                        disabled={extractedData.rows.length === 0 || !sheetName.trim()}
-                        className="flex-1 rounded-lg bg-linear-to-r from-red-600 to-red-700 px-6 py-3 font-medium text-white shadow-lg shadow-red-500/30 transition-all hover:from-red-500 hover:to-red-600 disabled:opacity-50"
-                      >
-                        Create New Sheet
-                      </button>
-
-                      {activeSheetName && (
+              )
+            : (
+                <div className="space-y-6">
+                  {/* Image Previews */}
+                  {!extractedResults && (
+                    <div className="grid shrink-0 grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-6">
+                      {previews.map((url, index) => (
+                        <Card key={url} className="group relative aspect-square overflow-hidden">
+                          <CardContent className="h-full p-0">
+                            <Image src={url} alt={`Preview ${index + 1}`} fill className="object-cover" />
+                            <Button
+                              size="icon"
+                              variant="destructive"
+                              className="absolute top-1 right-1 h-6 w-6 opacity-0 transition-opacity group-hover:opacity-100"
+                              onClick={() => removeImage(index)}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      ))}
+                      {previews.length < MAX_IMAGES && (
                         <button
-                          onClick={() => handleConfirm('merge')}
-                          disabled={extractedData.rows.length === 0}
-                          className="flex-1 rounded-lg bg-linear-to-r from-blue-600 to-blue-700 px-6 py-3 font-medium text-white shadow-lg shadow-blue-500/30 transition-all hover:from-blue-500 hover:to-blue-600 disabled:opacity-50"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="flex aspect-square flex-col items-center justify-center rounded-lg border-2 border-dashed border-border bg-background text-muted-foreground transition-colors hover:border-primary hover:text-primary"
                         >
-                          Merge into
-                          {' '}
-                          {activeSheetName}
+                          <Plus className="h-8 w-8" />
+                          <span className="mt-2 text-xs font-medium">Add Image</span>
+                          <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            onChange={handleImageSelect}
+                            className="hidden"
+                          />
                         </button>
                       )}
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
+
+                  {/* Process Button */}
+                  {!extractedResults && !isProcessing && (
+                    <Button
+                      onClick={handleProcessImage}
+                      disabled={isProcessing}
+                      className="w-full shrink-0 bg-linear-to-r from-red-600 to-red-700 text-white shadow-md hover:from-red-500 hover:to-red-600"
+                      size="lg"
+                    >
+                      Process
+                      {' '}
+                      {selectedImages.length}
+                      {' '}
+                      Image
+                      {selectedImages.length !== 1 ? 's' : ''}
+                      {' '}
+                      with AI
+                    </Button>
+                  )}
+
+                  {/* Processing State */}
+                  {isProcessing && (
+                    <Card className="shrink-0 border-border bg-muted/30">
+                      <CardContent className="flex flex-col items-center justify-center p-8 text-center">
+                        <Loader2 className="mb-4 h-10 w-10 animate-spin text-primary" />
+                        <p className="text-lg font-medium">
+                          AI is analyzing
+                          {' '}
+                          {selectedImages.length}
+                          {' '}
+                          images...
+                        </p>
+                        <p className="mt-1 text-sm text-muted-foreground">Splitting unrelated data into separate sheets...</p>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* Error State */}
+                  {error && (
+                    <div className="shrink-0 rounded-md bg-destructive/15 p-4 text-center">
+                      <p className="text-sm font-medium text-destructive">{error}</p>
+                    </div>
+                  )}
+
+                  {/* Results Tabs */}
+                  {extractedResults && extractedResults.length > 0 && (
+                    <div className="flex gap-2 overflow-x-auto pb-2">
+                      {extractedResults.map((res, idx) => (
+                        <Button
+                          key={res.id || `sheet-${idx}`}
+                          variant={activeResultIndex === idx ? 'default' : 'outline'}
+                          onClick={() => setActiveResultIndex(idx)}
+                          className="whitespace-nowrap"
+                        >
+                          {res.sheetName || `Sheet ${idx + 1}`}
+                          <Badge variant="secondary" className="ml-2">{res.rows.length}</Badge>
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Extracted Data Table */}
+                  {activeResult && activeResult.rows.length > 0 && (
+                    <Card className="flex min-h-0 flex-col border-border shadow-sm">
+                      <CardContent className="flex h-full flex-col overflow-hidden p-4">
+                        <div className="mb-4 flex shrink-0 items-center gap-2">
+                          <CheckCircle2 className="h-5 w-5 text-green-500" />
+                          <h3 className="font-semibold">
+                            Sheet
+                            {' '}
+                            {activeResultIndex + 1}
+                            :
+                            {activeResult.rows.length}
+                            {' '}
+                            rows
+                          </h3>
+                          {activeResult.dataType && (
+                            <Badge variant="outline" className="ml-auto border-blue-200 bg-blue-500/10 text-blue-500 dark:border-blue-800">
+                              {activeResult.dataType}
+                            </Badge>
+                          )}
+                        </div>
+
+                        <div className="flex-1 overflow-auto rounded-md border">
+                          <table className="w-full text-sm">
+                            <thead className="sticky top-0 z-10 bg-secondary/80 backdrop-blur-sm">
+                              <tr>
+                                {activeResult.columns.map(col => (
+                                  <th key={col.id} className="border-b px-3 py-2 text-left font-medium whitespace-nowrap text-muted-foreground">
+                                    {col.name}
+                                    {' '}
+                                    <span className="ml-1 text-xs opacity-70">
+                                      (
+                                      {col.type}
+                                      )
+                                    </span>
+                                  </th>
+                                ))}
+                                <th className="w-[50px] border-b px-3 py-2"></th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {activeResult.rows.map((row, rIdx) => (
+                                <tr key={row._id || `row-${rIdx}`} className="border-b transition-colors last:border-0 hover:bg-muted/30">
+                                  {activeResult.columns.map(col => (
+                                    <td key={`cell-${row._id}-${col.id}`} className="min-w-[100px] px-2 py-1">
+                                      <Input
+                                        type={col.type === 'number' ? 'number' : 'text'}
+                                        value={row[col.id] || ''}
+                                        onChange={e => handleEditCell(activeResultIndex, rIdx, col.id, col.type === 'number' ? Number(e.target.value) : e.target.value)}
+                                        className="h-8 border-transparent bg-transparent px-2 hover:border-input focus:border-input"
+                                      />
+                                    </td>
+                                  ))}
+                                  <td className="px-2 py-1 text-right">
+                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => handleRemoveRow(activeResultIndex, rIdx)}>
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        <div className="mt-4 shrink-0 border-t pt-4">
+                          <label htmlFor={`sheetName-${activeResultIndex}`} className="mb-2 block text-sm font-medium">Sheet Name</label>
+                          <div className="relative">
+                            <FileText className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                            <Input
+                              id={`sheetName-${activeResultIndex}`}
+                              value={activeResult.sheetName || ''}
+                              onChange={e => handleSheetNameChange(activeResultIndex, e.target.value)}
+                              placeholder="Enter sheet name..."
+                              className="pl-9"
+                            />
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+              )}
+        </div>
+
+        {extractedResults && (
+          <DialogFooter className="mt-4 shrink-0 border-t pt-2">
+            <Button variant="outline" onClick={onCloseAction}>
+              Cancel
+            </Button>
+
+            {activeSheetName && (
+              <Button
+                onClick={() => handleConfirm('merge')}
+                disabled={extractedResults.length === 0}
+                className="bg-blue-600 text-white hover:bg-blue-700"
+              >
+                Merge into
+                {' '}
+                {activeSheetName}
+              </Button>
             )}
-      </div>
-    </div>
+
+            <Button
+              onClick={() => handleConfirm('create')}
+              disabled={extractedResults.length === 0}
+              className="bg-red-600 text-white shadow-lg shadow-red-500/20 hover:bg-red-700"
+            >
+              Create
+              {' '}
+              {extractedResults.length}
+              {' '}
+              Sheet
+              {extractedResults.length !== 1 ? 's' : ''}
+            </Button>
+          </DialogFooter>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

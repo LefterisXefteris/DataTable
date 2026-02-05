@@ -620,180 +620,199 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
   };
 
   const handleImageUploadConfirm = async (
-    extractedData: {
+    extractedDataInput: {
       columns: ColumnDefinition[];
       rows: Record<string, any>[];
       dataType?: string;
       confidence?: number;
       sheetName?: string;
-    },
+    } | {
+      columns: ColumnDefinition[];
+      rows: Record<string, any>[];
+      dataType?: string;
+      confidence?: number;
+      sheetName?: string;
+    }[],
     mode: 'create' | 'merge' = 'create',
   ) => {
     try {
+      // Normalize to array
+      const dataArray = Array.isArray(extractedDataInput) ? extractedDataInput : [extractedDataInput];
+
       if (mode === 'merge' && activeSheet) {
-        // MERGE LOGIC
+        // MERGE LOGIC (Merge ALL extracted datasets into current sheet)
         const existingColumns = activeSheet.columns;
-        const newRows = extractedData.rows;
-
-        // 1. Map new columns to existing columns by Name
-        const columnMap = new Map<string, string>(); // newColId -> existingColId
-
-        extractedData.columns.forEach((newCol) => {
-          const match = existingColumns.find(
-            ec => ec.name.toLowerCase() === newCol.name.toLowerCase()
-              || (ec.id === 'item' && newCol.name.toLowerCase().includes('item'))
-              || (ec.id === 'quantity' && newCol.name.toLowerCase().includes('qty')),
-          );
-          if (match) {
-            columnMap.set(newCol.id, match.id);
-          }
-        });
-
         const rowsToUpdate: Record<string, any>[] = [...state.rows];
-        // let addedCount = 0;
-        // let updatedCount = 0;
+        let hasChanges = false;
 
-        // Identifier column (usually first text column)
-        const idCol = existingColumns.find(c => c.type === 'text' || c.id === 'item' || c.name.toLowerCase().includes('name'))?.id || existingColumns[0]?.id;
+        // Process each dataset
+        dataArray.forEach((dataset) => {
+          const newRows = dataset.rows;
 
-        if (!idCol) {
-          console.error('Cannot merge: No identifier column found in current sheet.');
-          return;
-        }
+          // 1. Map new columns to existing columns by Name
+          const columnMap = new Map<string, string>(); // newColId -> existingColId
 
-        // Process new rows
-        newRows.forEach((newRow) => {
-          // Construct row object with existing column IDs
-          const mappedRow: Record<string, any> = {};
-          let rowKey = '';
-
-          Object.keys(newRow).forEach((key) => {
-            const targetColId = columnMap.get(key);
-            if (targetColId) {
-              mappedRow[targetColId] = newRow[key];
-              if (targetColId === idCol) {
-                rowKey = String(newRow[key]).toLowerCase().trim();
-              }
+          dataset.columns.forEach((newCol) => {
+            const match = existingColumns.find(
+              ec => ec.name.toLowerCase() === newCol.name.toLowerCase()
+                || (ec.id === 'item' && newCol.name.toLowerCase().includes('item'))
+                || (ec.id === 'quantity' && newCol.name.toLowerCase().includes('qty')),
+            );
+            if (match) {
+              columnMap.set(newCol.id, match.id);
             }
           });
 
-          if (!rowKey) {
+          // Identifier column (usually first text column)
+          const idCol = existingColumns.find(c => c.type === 'text' || c.id === 'item' || c.name.toLowerCase().includes('name'))?.id || existingColumns[0]?.id;
+
+          if (!idCol) {
+            console.error('Cannot merge: No identifier column found in current sheet.');
             return;
-          } // Skip if no key
+          }
 
-          // Check if exists
-          const existingRowIndex = rowsToUpdate.findIndex(
-            r => String(r[idCol]).toLowerCase().trim() === rowKey && !r.isDeleted,
-          );
+          // Process new rows
+          newRows.forEach((newRow) => {
+            // Construct row object with existing column IDs
+            const mappedRow: Record<string, any> = {};
+            let rowKey = '';
 
-          if (existingRowIndex >= 0) {
-            // MERGE/AGGREGATE
-            // updatedCount++;
-            const existingRow = rowsToUpdate[existingRowIndex]!;
-            const updatedRow: Record<string, any> = { ...existingRow, isNew: false, isEditing: true }; // Mark as modified
-
-            // Sum numeric columns, replace others
-            existingColumns.forEach((col) => {
-              if (col.id === idCol) {
-                return;
-              }
-
-              if (col.type === 'number' && mappedRow[col.id] !== undefined) {
-                const currentVal = Number(existingRow[col.id]) || 0;
-                const newVal = Number(mappedRow[col.id]) || 0;
-                updatedRow[col.id] = currentVal + newVal;
-              } else if (mappedRow[col.id] !== undefined) {
-                // For non-numeric, overwrite or append? Overwrite is simpler for now.
-                if (mappedRow[col.id]) {
-                  updatedRow[col.id] = mappedRow[col.id];
+            Object.keys(newRow).forEach((key) => {
+              const targetColId = columnMap.get(key);
+              if (targetColId) {
+                mappedRow[targetColId] = newRow[key];
+                if (targetColId === idCol) {
+                  rowKey = String(newRow[key]).toLowerCase().trim();
                 }
               }
             });
-            rowsToUpdate[existingRowIndex] = updatedRow as any;
-          } else {
-            // APPEND
-            // addedCount++;
-            const newId = Date.now() + Math.random();
-            rowsToUpdate.push({
-              id: newId,
-              ...mappedRow,
-              isNew: true,
-            } as any);
-          }
+
+            if (!rowKey) {
+              return;
+            } // Skip if no key
+
+            // Check if exists
+            const existingRowIndex = rowsToUpdate.findIndex(
+              r => String(r[idCol]).toLowerCase().trim() === rowKey && !r.isDeleted,
+            );
+
+            if (existingRowIndex >= 0) {
+              // MERGE/AGGREGATE
+              const existingRow = rowsToUpdate[existingRowIndex]!;
+              const updatedRow: Record<string, any> = { ...existingRow, isNew: false, isEditing: true }; // Mark as modified
+
+              // Sum numeric columns, replace others
+              existingColumns.forEach((col) => {
+                if (col.id === idCol) {
+                  return;
+                }
+
+                if (col.type === 'number' && mappedRow[col.id] !== undefined) {
+                  const currentVal = Number(existingRow[col.id]) || 0;
+                  const newVal = Number(mappedRow[col.id]) || 0;
+                  updatedRow[col.id] = currentVal + newVal;
+                } else if (mappedRow[col.id] !== undefined) {
+                  // For non-numeric, overwrite or append? Overwrite is simpler for now.
+                  if (mappedRow[col.id]) {
+                    updatedRow[col.id] = mappedRow[col.id];
+                  }
+                }
+              });
+              rowsToUpdate[existingRowIndex] = updatedRow as any;
+            } else {
+              // APPEND
+              const newId = Date.now() + Math.random();
+              rowsToUpdate.push({
+                id: newId,
+                ...mappedRow,
+                isNew: true,
+              } as any);
+            }
+          });
+          hasChanges = true;
         });
 
-        // Apply updates locally
-        state.setRows(rowsToUpdate as any);
-        state.setHasChanges(true);
-
-        // console.log(`Merged ${updatedCount} rows...`);
+        if (hasChanges) {
+          // Apply updates locally
+          state.setRows(rowsToUpdate as any);
+          state.setHasChanges(true);
+          toast.success(`Merged ${dataArray.length} dataset(s) into current sheet.`);
+        }
         return;
       }
 
-      // EXISTING CREATE LOGIC
-      // Use custom sheet name if provided, otherwise generate one
-      const sheetName = extractedData.sheetName || (() => {
-        const now = new Date();
-        const day = String(now.getDate()).padStart(2, '0');
-        const month = now.toLocaleString('en-GB', { month: 'short' });
-        const hour = String(now.getHours()).padStart(2, '0');
-        const minute = String(now.getMinutes()).padStart(2, '0');
-        const timestamp = `${day} ${month} ${hour}h${minute}`;
-        return `${extractedData.dataType || 'Custom'} - ${timestamp}`;
-      })();
+      // EXISTING CREATE LOGIC (Create NEW sheets for EACH dataset)
+      const createdSheets: Sheet[] = [];
 
-      // Save to database
-      const response = await fetch('/api/custom-sheets', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sheetName,
-          sheetType: extractedData.dataType || 'custom',
-          columns: extractedData.columns,
-          rows: extractedData.rows,
-          metadata: {
-            dataType: extractedData.dataType,
-            confidence: extractedData.confidence,
-            source: 'ai_extraction',
-            extractedAt: new Date().toISOString(),
-          },
-        }),
-      });
+      for (const extractedData of dataArray) {
+        // Use custom sheet name if provided, otherwise generate one
+        const sheetName = extractedData.sheetName || (() => {
+          const now = new Date();
+          const day = String(now.getDate()).padStart(2, '0');
+          const month = now.toLocaleString('en-GB', { month: 'short' });
+          const hour = String(now.getHours()).padStart(2, '0');
+          const minute = String(now.getMinutes()).padStart(2, '0');
+          const timestamp = `${day} ${month} ${hour}h${minute}`;
+          return `${extractedData.dataType || 'Custom'} - ${timestamp}`;
+        })();
 
-      if (!response.ok) {
-        throw new Error('Failed to save custom sheet');
+        // Save to database
+        const response = await fetch('/api/custom-sheets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sheetName,
+            sheetType: extractedData.dataType || 'custom',
+            columns: extractedData.columns,
+            rows: extractedData.rows,
+            metadata: {
+              dataType: extractedData.dataType,
+              confidence: extractedData.confidence,
+              source: 'ai_extraction',
+              extractedAt: new Date().toISOString(),
+            },
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed to save sheet: ${sheetName}`);
+        }
+
+        const result = await response.json();
+        const savedSheet = result.data;
+
+        // Ensure ID is a number
+        const sheetId = typeof savedSheet.id === 'string' ? Number.parseInt(savedSheet.id, 10) : savedSheet.id;
+
+        // Create new custom sheet in UI
+        const displayRows: TableRow[] = savedSheet.rows.map((row: Record<string, any>, index: number) => ({
+          id: -(Date.now() + index + Math.random()), // unique temp ID
+          isNew: false,
+          isDeleted: false,
+          ...row,
+        }));
+
+        const newSheet: Sheet = {
+          id: sheetId,
+          name: savedSheet.sheetName,
+          data: displayRows,
+          columns: savedSheet.columns,
+          sheetType: 'custom',
+          isCore: false,
+        };
+        createdSheets.push(newSheet);
       }
 
-      const result = await response.json();
-      const savedSheet = result.data;
+      if (createdSheets.length > 0) {
+        setSheets(prevSheets => [...prevSheets, ...createdSheets]);
+        // Switch to the first created sheet
+        setActiveSheetId(createdSheets[0]!.id);
+        setShowImageUploadModal(false);
 
-      // Ensure ID is a number
-      const sheetId = typeof savedSheet.id === 'string' ? Number.parseInt(savedSheet.id, 10) : savedSheet.id;
-
-      // Create new custom sheet in UI
-      const displayRows: TableRow[] = savedSheet.rows.map((row: Record<string, any>, index: number) => ({
-        id: -(Date.now() + index),
-        isNew: false,
-        isDeleted: false,
-        ...row,
-      }));
-
-      const newSheet: Sheet = {
-        id: sheetId,
-        name: savedSheet.sheetName,
-        data: displayRows,
-        columns: savedSheet.columns,
-        sheetType: 'custom',
-        isCore: false,
-      };
-
-      setSheets(prevSheets => [...prevSheets, newSheet]);
-      setActiveSheetId(sheetId);
-      setShowImageUploadModal(false);
-
-      toast.success(`Custom sheet created with ${extractedData.rows.length} rows!`, {
-        description: `${sheetName}\nConfidence: ${Math.round((extractedData.confidence || 0) * 100)}%\nData saved to database!`,
-      });
+        toast.success(`Created ${createdSheets.length} new sheet(s)!`, {
+          description: 'Successfully imported data from images.',
+        });
+      }
     } catch (error) {
       console.error('Error creating custom sheet:', error);
       toast.error('Failed to create custom sheet');
@@ -986,8 +1005,8 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
 
         {showImageUploadModal && (
           <FlexibleImageUploadModal
-            onClose={() => setShowImageUploadModal(false)}
-            onConfirm={handleImageUploadConfirm}
+            onCloseAction={() => setShowImageUploadModal(false)}
+            onConfirmAction={handleImageUploadConfirm}
             activeSheetName={activeSheet?.sheetType === 'custom' ? activeSheet.name : undefined}
           />
         )}
