@@ -18,8 +18,7 @@ export function Footer() {
               </span>
             </Link>
             <p className="mb-6 max-w-xs text-sm text-muted-foreground">
-              The modern spreadsheet solution for high-performance teams.
-              Built with Next.js, Shadcn UI, and Tailwind CSS.
+              The AI-powered spreadsheet for modern teams.
             </p>
             <div className="flex items-center gap-4">
               <a href="https://github.com" target="_blank" rel="noreferrer" className="text-muted-foreground transition-colors hover:text-foreground">

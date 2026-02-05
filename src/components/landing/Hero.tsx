@@ -31,8 +31,8 @@ export function Hero() {
 
           {/* Subheading */}
           <p className="mt-8 max-w-2xl text-lg text-muted-foreground delay-200 duration-700 animate-in fade-in slide-in-from-bottom-8 sm:text-xl md:text-2xl">
-            The modern spreadsheet solution for high-performance teams.
-            Collaborate, analyze, and automate your workflows in real-time.
+            The AI-powered spreadsheet for modern teams.
+            Auto-correct data, chat with your sheets, and automate workflows instantly.
           </p>
 
           {/* CTA Buttons */}

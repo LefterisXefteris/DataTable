@@ -12,14 +12,34 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 
 const features = [
   {
-    icon: Layout,
-    title: 'Spreadsheet Interface',
-    description: 'Familiar "Excel-like" grid for seamless data entry and management.',
+    icon: Bot,
+    title: 'AI Data Assistant',
+    description: 'Chat with your data, get instant insights, and let AI clean your sheets automatically.',
+  },
+  {
+    icon: Zap,
+    title: 'Smart Automation',
+    description: 'Trigger workflows and optimize data structure without lifting a finger.',
+  },
+  {
+    icon: MessageCircle,
+    title: 'WhatsApp Integration',
+    description: 'Send messages directly from your spreadsheet to keep your team in the loop.',
+  },
+  {
+    icon: BarChart3,
+    title: 'Visual Analytics',
+    description: 'Turn your raw data into insightful charts and dashboards instantly.',
   },
   {
     icon: Database,
     title: 'Advanced Filtering',
     description: 'Filter, sort, and group your data with powerful SQL-like precision.',
+  },
+  {
+    icon: Layout,
+    title: 'Spreadsheet Interface',
+    description: 'Familiar "Excel-like" grid for seamless data entry and management.',
   },
   {
     icon: Globe2,
@@ -30,26 +50,6 @@ const features = [
     icon: ShieldCheck,
     title: 'Enterprise Security',
     description: 'Bank-grade encryption and role-based access control to keep data safe.',
-  },
-  {
-    icon: Zap,
-    title: 'Automated Workflows',
-    description: 'Trigger actions and notifications based on data changes.',
-  },
-  {
-    icon: BarChart3,
-    title: 'Visual Analytics',
-    description: 'Turn your raw data into insightful charts and dashboards instantly.',
-  },
-  {
-    icon: Bot,
-    title: 'AI Assistant',
-    description: 'Ask questions about your data and get instant answers powered by AI.',
-  },
-  {
-    icon: MessageCircle,
-    title: 'WhatsApp Integration',
-    description: 'Send messages directly from your spreadsheet to keep your team in the loop.',
   },
 ];
 
