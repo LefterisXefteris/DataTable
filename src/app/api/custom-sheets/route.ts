@@ -20,9 +20,13 @@ import { createSheetSchema, validateBody } from '@/utils/validators';
 // export const revalidate = CACHE_TIMES.SHORT;
 
 // GET: Fetch all custom sheets for the current user (including team sheets)
-export async function GET() {
+export async function GET(req: Request) {
   try {
     const { userId } = await auth();
+
+    // Parse query params
+    const url = new URL(req.url);
+    const excludeData = url.searchParams.get('excludeData') === 'true';
 
     if (!userId) {
       return NextResponse.json(
@@ -77,14 +81,23 @@ export async function GET() {
           ...sheetsWithOwnerInfo,
         ];
 
-        return NextResponse.json(success(allSheets), {
+        const responseData = excludeData
+          ? allSheets.map(({ rows, columns, ...rest }) => rest)
+          : allSheets;
+
+        return NextResponse.json(success(responseData), {
           headers: CACHE_HEADERS.SHORT,
         });
       }
     }
 
     // Return only own sheets (not in a team)
-    return NextResponse.json(success(ownSheets.map(s => ({ ...s, isTeamSheet: false }))), {
+    const sheets = ownSheets.map(s => ({ ...s, isTeamSheet: false }));
+    const responseData = excludeData
+      ? sheets.map(({ rows, columns, ...rest }) => rest)
+      : sheets;
+
+    return NextResponse.json(success(responseData), {
       headers: CACHE_HEADERS.SHORT,
     });
   } catch (err: unknown) {

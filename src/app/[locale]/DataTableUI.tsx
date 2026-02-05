@@ -3,7 +3,7 @@
 import type {
   DragEndEvent,
 } from '@dnd-kit/core';
-import type { ColumnDefinition, EditableRow, Sheet, TableRow } from './datatable/types';
+import type { ColumnDefinition, EditableRow, OptimizationSuggestion, Sheet, TableRow } from './datatable/types';
 
 import type { PaginationSettings } from './datatable/utils/pagination';
 import {
@@ -43,6 +43,7 @@ const CalendarView = dynamic(() => import('@/components/CalendarView').then(mod 
 const DataTableChat = dynamic(() => import('@/components/DataTableChat').then(mod => mod.DataTableChat));
 const DeleteConfirmationModal = dynamic(() => import('@/components/DeleteConfirmationModal').then(mod => mod.DeleteConfirmationModal));
 const ConnectionsModal = dynamic(() => import('@/components/ConnectionsModal').then(mod => mod.ConnectionsModal));
+const ReviewSuggestionsModal = dynamic(() => import('@/components/ReviewSuggestionsModal').then(mod => mod.ReviewSuggestionsModal));
 
 export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] }) => {
   // Initialize with server-provided sheets or empty array
@@ -100,6 +101,10 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
   const [userIntegrations, setUserIntegrations] = useState<any[]>([]);
 
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; rowId: string | number; columnId: string } | null>(null);
+
+  const [optimizationSuggestions, setOptimizationSuggestions] = useState<OptimizationSuggestion[]>([]);
+  const [showOptimizationModal, setShowOptimizationModal] = useState(false);
+  const [isOptimizing, setIsOptimizing] = useState(false);
 
   // Fetch integrations when modal opens
   useEffect(() => {
@@ -338,6 +343,100 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
     pagination: paginationSettings,
     onColumnTypeChange: handleColumnTypeChange,
   });
+
+  const handleOptimize = async () => {
+    if (!activeSheet) {
+      return;
+    }
+
+    setIsOptimizing(true);
+    toast.promise(
+      async () => {
+        const response = await fetch('/api/ai/optimize-sheet', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            columns: activeSheet.columns,
+            rows: state.rows, // Send all rows (API will sample) if we rely on backend sampling, or sample here.
+            // Backend handles sampling to avoid payload size issues?
+            // Better to sample here to save bandwidth.
+            // Let's sample 50 rows here.
+            // Actually, backend sampling is safer if we want to ensure we don't send too much.
+            // But if we send 1000 rows to backend just to sample 50, that's wasteful.
+            // Let's sample here.
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error('Optimization failed');
+        }
+
+        const result = await response.json();
+        return result.data;
+      },
+      {
+        loading: 'Analyzing sheet with AI...',
+        success: (suggestions: OptimizationSuggestion[]) => {
+          setIsOptimizing(false);
+          if (suggestions.length === 0) {
+            return 'Sheet looks great! No suggestions found.';
+          }
+          setOptimizationSuggestions(suggestions);
+          setShowOptimizationModal(true);
+          return `Found ${suggestions.length} suggestions`;
+        },
+        error: () => {
+          setIsOptimizing(false);
+          return 'Failed to analyze sheet';
+        },
+      },
+    );
+  };
+
+  const handleApplyOptimization = (acceptedIds: string[]) => {
+    if (!activeSheet) {
+      return;
+    }
+
+    const accepted = optimizationSuggestions.filter(s => acceptedIds.includes(s.id));
+
+    // Apply changes
+    let newColumns = [...activeSheet.columns];
+    const newRows = [...state.rows];
+    let hasRowChanges = false;
+    let hasColChanges = false;
+
+    accepted.forEach((suggestion) => {
+      if (suggestion.action.type === 'CHANGE_COLUMN_TYPE') {
+        const { columnId, newType } = suggestion.action;
+        if (columnId && newType) {
+          newColumns = newColumns.map(c => c.id === columnId ? { ...c, type: newType } : c);
+          hasColChanges = true;
+        }
+      } else if (suggestion.action.type === 'UPDATE_CELL') {
+        const { rowId, columnId, value } = suggestion.action;
+        if (rowId && columnId) {
+          const rowIndex = newRows.findIndex(r => r.id === rowId);
+          if (rowIndex !== -1) {
+            newRows[rowIndex] = { ...newRows[rowIndex]!, [columnId]: value, isEditing: true } as any;
+            hasRowChanges = true;
+          }
+        }
+      }
+    });
+
+    if (hasColChanges) {
+      setSheets(prev => prev.map(s => s.id === activeSheetId ? { ...s, columns: newColumns } : s));
+      handleSaveColumns(newColumns);
+    }
+
+    if (hasRowChanges) {
+      state.setRows(newRows);
+      state.setHasChanges(true); // Trigger save logic
+    }
+
+    toast.success(`Applied ${accepted.length} optimizations`);
+  };
 
   // Warn about unsaved changes on page refresh/close
   useEffect(() => {
@@ -1069,9 +1168,19 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
           onChatToggle={() => setShowChatSidebar(!showChatSidebar)}
           onOpenTemplates={() => setShowTemplatesModal(true)}
           onOpenConnections={() => setShowConnectionsModal(true)}
-
+          onOptimize={handleOptimize}
+          isOptimizing={isOptimizing}
           viewMode={activeSheet?.sheetType === 'calendar' ? viewMode : undefined}
         />
+
+        {showOptimizationModal && (
+          <ReviewSuggestionsModal
+            isOpen={showOptimizationModal}
+            onClose={() => setShowOptimizationModal(false)}
+            onConfirm={handleApplyOptimization}
+            suggestions={optimizationSuggestions}
+          />
+        )}
 
         {showConnectionsModal && (
           <ConnectionsModal

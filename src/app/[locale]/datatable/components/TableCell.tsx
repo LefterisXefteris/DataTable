@@ -66,27 +66,23 @@ export const TableCell = React.memo(({
   const initialValue = formula !== undefined && formula !== null ? formula : (value || '');
   const [localValue, setLocalValue] = React.useState<string>(String(initialValue));
 
-  // Track previous props for derived state
+  // Track previous props for derived state pattern
+  // This allows us to reset local state when we enter edit mode
   const [prevIsEditing, setPrevIsEditing] = React.useState(isEditing);
-  const [prevValue, setPrevValue] = React.useState(value);
-  const [prevFormula, setPrevFormula] = React.useState(formula);
 
-  // Derived state: Reset local value when entering edit mode OR when value/formula changes externally while editing
-  if (isEditing !== prevIsEditing || (isEditing && (value !== prevValue || formula !== prevFormula))) {
+  if (isEditing !== prevIsEditing) {
     setPrevIsEditing(isEditing);
-    setPrevValue(value);
-    setPrevFormula(formula);
-
-    const newValue = formula !== undefined && formula !== null ? formula : (value || '');
-    setLocalValue(String(newValue));
-  } else if (value !== prevValue || formula !== prevFormula) {
-    // Just update tracked value if not editing
-    setPrevValue(value);
-    setPrevFormula(formula);
+    if (isEditing) {
+      // Just entered edit mode, sync local value
+      const newValue = formula !== undefined && formula !== null ? formula : (value || '');
+      setLocalValue(String(newValue));
+    }
   }
 
   const commitChange = () => {
-    if (localValue !== String(value || '')) {
+    // Only commit if changed
+    const currentValueStr = String(value || '');
+    if (localValue !== currentValueStr) {
       onCellChange(rowId, column.id, localValue);
     }
   };
@@ -436,4 +432,25 @@ export const TableCell = React.memo(({
       </div>
     </td>
   );
+}, (prevProps, nextProps) => {
+  // Custom comparison to prevent re-renders unless specifically needed
+  if (prevProps.isEditing !== nextProps.isEditing) {
+    return false;
+  }
+  if (prevProps.value !== nextProps.value) {
+    return false;
+  }
+  if (prevProps.backgroundColor !== nextProps.backgroundColor) {
+    return false;
+  }
+  if (prevProps.formula !== nextProps.formula) {
+    return false;
+  }
+  // If editing, re-render if other critical props change
+  if (nextProps.isEditing) {
+    if (prevProps.allSheets !== nextProps.allSheets) {
+      return false;
+    }
+  }
+  return true;
 });

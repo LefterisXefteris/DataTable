@@ -113,4 +113,7 @@ export const RATE_LIMITS = {
 
   /** Sheet Creation - 20 per minute */
   SHEET_CREATE: { maxRequests: 20, windowSeconds: 60 },
+
+  /** AI Sheet Optimization - 10 per minute */
+  OPTIMIZE_SHEET: { maxRequests: 10, windowSeconds: 60 },
 } as const;

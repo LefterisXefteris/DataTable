@@ -84,7 +84,7 @@ export function FlexibleImageUploadModal({ onCloseAction, onConfirmAction, activ
         const canvas = document.createElement('canvas');
         let width = img.width;
         let height = img.height;
-        const MAX_DIMENSION = 2048;
+        const MAX_DIMENSION = 1600;
         if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
           if (width > height) {
             height *= MAX_DIMENSION / width;

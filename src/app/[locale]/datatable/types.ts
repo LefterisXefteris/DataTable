@@ -165,3 +165,30 @@ export type Sheet = {
 export type DataTableProps = {
   initialData: TableRow[];
 };
+
+// ============================================================================
+// AI OPTIMIZATION TYPES
+// ============================================================================
+
+export type OptimizationSuggestion = {
+  id: string;
+  type: 'COLUMN_TYPE' | 'DATA_FIX' | 'FORMATTING';
+  title: string;
+  description: string;
+  impact: 'high' | 'medium' | 'low';
+  data: {
+    before?: string;
+    after?: string;
+    columnId?: string;
+    rowId?: string | number;
+    newType?: ColumnType;
+    value?: any;
+  };
+  action: {
+    type: 'CHANGE_COLUMN_TYPE' | 'UPDATE_CELL';
+    columnId?: string;
+    rowId?: string | number;
+    newType?: ColumnType;
+    value?: any;
+  };
+};

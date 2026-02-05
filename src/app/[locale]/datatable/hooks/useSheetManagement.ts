@@ -50,6 +50,12 @@ export const useSheetManagement = ({
    * Load custom sheets from database on mount
    */
   useEffect(() => {
+    // Optimization: Skip fetching if we already have custom sheets from SSR (initialSheets)
+    const hasCustomSheets = initialSheets.some(s => s.sheetType === 'custom');
+    if (hasCustomSheets) {
+      return;
+    }
+
     const loadCustomSheets = async () => {
       try {
         const response = await fetch('/api/custom-sheets');
@@ -92,7 +98,7 @@ export const useSheetManagement = ({
     // Delay loading to avoid race conditions
     const timer = setTimeout(loadCustomSheets, 500);
     return () => clearTimeout(timer);
-  }, []);
+  }, [initialSheets]);
 
   /**
    * Start renaming a sheet
