@@ -43,7 +43,6 @@ const CalendarView = dynamic(() => import('@/components/CalendarView').then(mod 
 const DataTableChat = dynamic(() => import('@/components/DataTableChat').then(mod => mod.DataTableChat));
 const DeleteConfirmationModal = dynamic(() => import('@/components/DeleteConfirmationModal').then(mod => mod.DeleteConfirmationModal));
 const ConnectionsModal = dynamic(() => import('@/components/ConnectionsModal').then(mod => mod.ConnectionsModal));
-const ReviewSuggestionsModal = dynamic(() => import('@/components/ReviewSuggestionsModal').then(mod => mod.ReviewSuggestionsModal));
 
 export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] }) => {
   // Initialize with server-provided sheets or empty array
@@ -102,8 +101,6 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
 
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; rowId: string | number; columnId: string } | null>(null);
 
-  const [optimizationSuggestions, setOptimizationSuggestions] = useState<OptimizationSuggestion[]>([]);
-  const [showOptimizationModal, setShowOptimizationModal] = useState(false);
   const [isOptimizing, setIsOptimizing] = useState(false);
 
   // Fetch integrations when modal opens
@@ -357,13 +354,7 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             columns: activeSheet.columns,
-            rows: state.rows, // Send all rows (API will sample) if we rely on backend sampling, or sample here.
-            // Backend handles sampling to avoid payload size issues?
-            // Better to sample here to save bandwidth.
-            // Let's sample 50 rows here.
-            // Actually, backend sampling is safer if we want to ensure we don't send too much.
-            // But if we send 1000 rows to backend just to sample 50, that's wasteful.
-            // Let's sample here.
+            rows: state.rows,
           }),
         });
 
@@ -372,70 +363,96 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
         }
 
         const result = await response.json();
-        return result.data;
+        return result.data as OptimizationSuggestion[];
       },
       {
         loading: 'Analyzing sheet with AI...',
         success: (suggestions: OptimizationSuggestion[]) => {
           setIsOptimizing(false);
-          if (suggestions.length === 0) {
+          const suggestionCount = suggestions.length;
+
+          if (suggestionCount === 0) {
             return 'Sheet looks great! No suggestions found.';
           }
-          setOptimizationSuggestions(suggestions);
-          setShowOptimizationModal(true);
-          return `Found ${suggestions.length} suggestions`;
+
+          // AUTO-APPLY LOGIC
+          // 1. Capture current state for Undo
+          const previousColumns = [...activeSheet.columns];
+          const previousRows = [...state.rows];
+
+          // 2. Apply changes
+          let newColumns = [...activeSheet.columns];
+          const newRows = [...state.rows];
+          let hasRowChanges = false;
+          let hasColChanges = false;
+
+          suggestions.forEach((suggestion) => {
+            if (suggestion.action.type === 'CHANGE_COLUMN_TYPE') {
+              const { columnId, newType } = suggestion.action;
+              if (columnId && newType) {
+                newColumns = newColumns.map(c => c.id === columnId ? { ...c, type: newType } : c);
+                hasColChanges = true;
+              }
+            } else if (suggestion.action.type === 'UPDATE_CELL') {
+              const { rowId, columnId, value } = suggestion.action;
+              if (rowId && columnId) {
+                const rowIndex = newRows.findIndex(r => r.id === rowId);
+                if (rowIndex !== -1) {
+                  newRows[rowIndex] = { ...newRows[rowIndex]!, [columnId]: value, isEditing: true } as any;
+                  hasRowChanges = true;
+                }
+              }
+            }
+          });
+
+          // 3. Commit changes
+          if (hasColChanges) {
+            setSheets(prev => prev.map(s => s.id === activeSheetId ? { ...s, columns: newColumns } : s));
+            handleSaveColumns(newColumns);
+          }
+
+          if (hasRowChanges) {
+            state.setRows(newRows);
+            state.setHasChanges(true);
+          }
+
+          // 4. Return success message with UNDO action
+          return (
+            <div className="flex w-full items-center justify-between gap-4">
+              <span>
+                Applied
+                {suggestionCount}
+                {' '}
+                optimizations
+              </span>
+              <button
+                className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-50 hover:bg-slate-800 dark:bg-slate-50 dark:text-slate-900 dark:hover:bg-slate-200"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  // UNDO LOGIC
+                  if (hasColChanges) {
+                    setSheets(prev => prev.map(s => s.id === activeSheetId ? { ...s, columns: previousColumns } : s));
+                    handleSaveColumns(previousColumns);
+                  }
+                  if (hasRowChanges) {
+                    state.setRows(previousRows);
+                    state.setHasChanges(true); // Or false if we want to revert "modified" state too, but safer to leave as modified
+                  }
+                  toast.success('Optimizations undone');
+                }}
+              >
+                Undo
+              </button>
+            </div>
+          );
         },
         error: () => {
           setIsOptimizing(false);
           return 'Failed to analyze sheet';
         },
+        // Sonner supports distinct duration/dismissible via options in third arg if needed, keeping defaults
       },
     );
-  };
-
-  const handleApplyOptimization = (acceptedIds: string[]) => {
-    if (!activeSheet) {
-      return;
-    }
-
-    const accepted = optimizationSuggestions.filter(s => acceptedIds.includes(s.id));
-
-    // Apply changes
-    let newColumns = [...activeSheet.columns];
-    const newRows = [...state.rows];
-    let hasRowChanges = false;
-    let hasColChanges = false;
-
-    accepted.forEach((suggestion) => {
-      if (suggestion.action.type === 'CHANGE_COLUMN_TYPE') {
-        const { columnId, newType } = suggestion.action;
-        if (columnId && newType) {
-          newColumns = newColumns.map(c => c.id === columnId ? { ...c, type: newType } : c);
-          hasColChanges = true;
-        }
-      } else if (suggestion.action.type === 'UPDATE_CELL') {
-        const { rowId, columnId, value } = suggestion.action;
-        if (rowId && columnId) {
-          const rowIndex = newRows.findIndex(r => r.id === rowId);
-          if (rowIndex !== -1) {
-            newRows[rowIndex] = { ...newRows[rowIndex]!, [columnId]: value, isEditing: true } as any;
-            hasRowChanges = true;
-          }
-        }
-      }
-    });
-
-    if (hasColChanges) {
-      setSheets(prev => prev.map(s => s.id === activeSheetId ? { ...s, columns: newColumns } : s));
-      handleSaveColumns(newColumns);
-    }
-
-    if (hasRowChanges) {
-      state.setRows(newRows);
-      state.setHasChanges(true); // Trigger save logic
-    }
-
-    toast.success(`Applied ${accepted.length} optimizations`);
   };
 
   // Warn about unsaved changes on page refresh/close
@@ -1172,15 +1189,6 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
           isOptimizing={isOptimizing}
           viewMode={activeSheet?.sheetType === 'calendar' ? viewMode : undefined}
         />
-
-        {showOptimizationModal && (
-          <ReviewSuggestionsModal
-            isOpen={showOptimizationModal}
-            onClose={() => setShowOptimizationModal(false)}
-            onConfirm={handleApplyOptimization}
-            suggestions={optimizationSuggestions}
-          />
-        )}
 
         {showConnectionsModal && (
           <ConnectionsModal
