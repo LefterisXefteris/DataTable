@@ -76,9 +76,9 @@ export const TableHeader = ({
               variant="outline"
               size="sm"
               onClick={props.onOpenTemplates}
-              className="h-8 border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-900"
+              className="h-8 border-neutral-200 bg-neutral-50/50 text-neutral-600 hover:border-neutral-300 hover:bg-neutral-100 hover:text-neutral-900 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-400 dark:hover:bg-neutral-900 dark:hover:text-neutral-200"
             >
-              <LayoutTemplate className="mr-2 h-3.5 w-3.5 text-slate-500" />
+              <LayoutTemplate className="mr-2 h-3.5 w-3.5" />
               <span className="hidden text-xs font-medium sm:inline">Templates</span>
             </Button>
           )}
@@ -88,7 +88,7 @@ export const TableHeader = ({
               variant="outline"
               size="sm"
               onClick={onImageUpload}
-              className="group h-8 border-indigo-200 bg-indigo-50 text-indigo-700 shadow-sm hover:border-indigo-300 hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300 dark:hover:bg-indigo-950/50"
+              className="group h-8 border-zinc-200 bg-zinc-50/50 text-zinc-600 shadow-sm hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
             >
               <Sparkles className="mr-2 h-3.5 w-3.5 transition-transform group-hover:scale-110" />
               <span className="hidden text-xs font-medium sm:inline">AI Import</span>
@@ -100,7 +100,7 @@ export const TableHeader = ({
               variant="outline"
               size="sm"
               onClick={onExport}
-              className="h-8 border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
+              className="h-8 border-neutral-200 bg-neutral-50/50 text-neutral-600 hover:border-neutral-300 hover:bg-neutral-100 hover:text-neutral-900 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-400 dark:hover:bg-neutral-900 dark:hover:text-neutral-200"
             >
               <Download className="mr-2 h-3.5 w-3.5" />
               <span className="hidden text-xs font-medium sm:inline">Export</span>
@@ -114,7 +114,7 @@ export const TableHeader = ({
               onClick={onOptimize}
               disabled={isOptimizing}
               title="Optimize Sheet with AI"
-              className="h-8 border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 hover:text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-400 dark:hover:bg-amber-950/40"
+              className="h-8 border-stone-200 bg-stone-50/50 text-stone-600 hover:border-stone-300 hover:bg-stone-100 hover:text-stone-900 dark:border-stone-800 dark:bg-stone-900/50 dark:text-stone-400 dark:hover:bg-stone-900 dark:hover:text-stone-200"
             >
               {isOptimizing
                 ? (
@@ -132,7 +132,7 @@ export const TableHeader = ({
               variant="outline"
               size="sm"
               onClick={props.onOpenConnections}
-              className="h-8 border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 hover:text-sky-800 dark:border-sky-900/50 dark:bg-sky-950/20 dark:text-sky-400 dark:hover:bg-sky-950/40"
+              className="h-8 border-slate-200 bg-slate-50/50 text-slate-600 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-slate-200"
             >
               <span className="mr-2 text-lg leading-none">🔌</span>
               <span className="hidden text-xs font-medium sm:inline">Connections</span>
@@ -144,7 +144,7 @@ export const TableHeader = ({
               variant="outline"
               size="sm"
               onClick={onChatToggle}
-              className="h-8 border-fuchsia-200 bg-fuchsia-50 text-fuchsia-700 hover:bg-fuchsia-100 hover:text-fuchsia-800 dark:border-fuchsia-900/50 dark:bg-fuchsia-950/20 dark:text-fuchsia-400 dark:hover:bg-fuchsia-950/40"
+              className="h-8 border-gray-200 bg-gray-50/50 text-gray-600 hover:border-gray-300 hover:bg-gray-100 hover:text-gray-900 dark:border-gray-800 dark:bg-gray-900/50 dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-200"
             >
               <Sparkles className="mr-2 h-3.5 w-3.5" />
               <span className="hidden text-xs font-medium sm:inline">AI Chat</span>
