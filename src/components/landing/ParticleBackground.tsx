@@ -33,7 +33,7 @@ export function ParticleBackground() {
   useEffect(() => {
     // Generate particles
     const { innerWidth, innerHeight } = window;
-    const particleCount = 60;
+    const particleCount = 40;
     const newParticles: Particle[] = [];
 
     for (let i = 0; i < particleCount; i++) {
@@ -57,7 +57,7 @@ export function ParticleBackground() {
     particleRefs.current = Array.from({ length: particleCount });
 
     // Wrap in setTimeout to avoid "synchronous setState in effect" linter warning
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       setParticles(newParticles);
       setMounted(true);
     }, 0);
@@ -76,6 +76,7 @@ export function ParticleBackground() {
     window.addEventListener('resize', handleResize);
 
     return () => {
+      clearTimeout(timer);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('resize', handleResize);
     };
@@ -155,7 +156,7 @@ export function ParticleBackground() {
             particleRefs.current[i] = el;
           }}
           className={cn(
-            'absolute border bg-background/5 backdrop-blur-[1px]',
+            'absolute border bg-background/5',
             particle.color,
           )}
           style={{
