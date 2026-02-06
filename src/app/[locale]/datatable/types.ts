@@ -77,7 +77,8 @@ export type TableRow = {
   id: string | number;
   _cellColors?: Record<string, string>;
   _formulas?: Record<string, string>;
-} & Record<string, string | number | null | boolean | undefined | Record<string, string>>;
+  _optimizationTimestamps?: Record<string, number>;
+} & Record<string, string | number | null | boolean | undefined | Record<string, string> | Record<string, number>>;
 
 /**
  * Editable row - extends TableRow with editing metadata

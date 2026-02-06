@@ -388,5 +388,3 @@ export const runs = pgTable('runs', {
   index('runs_userId_idx').on(table.userId),
   index('runs_agentId_idx').on(table.agentId),
 ]);
-
-export * from './WhatsappSchema';

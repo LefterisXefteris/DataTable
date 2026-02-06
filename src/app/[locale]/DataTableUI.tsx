@@ -19,7 +19,6 @@ import dynamic from 'next/dynamic';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { FlexibleImageUploadModal } from '@/components/FlexibleImageUploadModal';
-import { SendWhatsAppModal } from '@/components/SendWhatsAppModal';
 import { TemplatesModal } from '@/components/TemplatesModal';
 import { UnsavedChangesModal } from '@/components/UnsavedChangesModal';
 import { useModal } from '@/hooks/useModal';
@@ -93,7 +92,6 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
 
   const [showImageUploadModal, setShowImageUploadModal] = useState(false);
 
-  const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
   const [showChatSidebar, setShowChatSidebar] = useState(false);
   const [showTemplatesModal, setShowTemplatesModal] = useState(false);
   const [showConnectionsModal, setShowConnectionsModal] = useState(false);
@@ -398,7 +396,19 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
               if (rowId && columnId) {
                 const rowIndex = newRows.findIndex(r => r.id === rowId);
                 if (rowIndex !== -1) {
-                  newRows[rowIndex] = { ...newRows[rowIndex]!, [columnId]: value, isEditing: true } as any;
+                  const timestamp = Date.now();
+                  const currentRow = newRows[rowIndex]!;
+                  const currentTimestamps = currentRow._optimizationTimestamps || {};
+
+                  newRows[rowIndex] = {
+                    ...currentRow,
+                    [columnId]: value,
+                    isEditing: true,
+                    _optimizationTimestamps: {
+                      ...currentTimestamps,
+                      [columnId]: timestamp,
+                    },
+                  } as any;
                   hasRowChanges = true;
                 }
               }
@@ -1124,14 +1134,6 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
             onCloseAction={() => setShowImageUploadModal(false)}
             onConfirmAction={handleImageUploadConfirm}
             activeSheetName={activeSheet?.sheetType === 'custom' ? activeSheet.name : undefined}
-          />
-        )}
-
-        {showWhatsAppModal && activeSheet && (
-          <SendWhatsAppModal
-            isOpen={showWhatsAppModal}
-            onCloseAction={() => setShowWhatsAppModal(false)}
-            sheetName={activeSheet.name}
           />
         )}
 

@@ -65,6 +65,7 @@ const TableRowComponent = ({
             onColorChange={onColorChange}
             backgroundColor={row._cellColors?.[column.id]}
             formula={formulas?.[column.id]}
+            optimizationTimestamp={row._optimizationTimestamps?.[column.id]}
           />
         );
       })}

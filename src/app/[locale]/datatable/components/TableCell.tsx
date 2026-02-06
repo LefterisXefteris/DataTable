@@ -19,6 +19,7 @@ type TableCellProps = {
   backgroundColor?: string;
   onColorChange: (rowId: string | number, columnId: string, color: string) => void;
   formula?: string;
+  optimizationTimestamp?: number;
 };
 
 export const TableCell = React.memo(({
@@ -38,6 +39,7 @@ export const TableCell = React.memo(({
   backgroundColor,
   onColorChange,
   formula,
+  optimizationTimestamp,
 }: TableCellProps) => {
   const inputRef = useRef<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(null);
 
@@ -61,6 +63,23 @@ export const TableCell = React.memo(({
       }
     }
   }, [isEditing, value]); // Added value dependency to resize on typing
+
+  const [isOptimizedRecently, setIsOptimizedRecently] = React.useState(false);
+
+  useEffect(() => {
+    // Check in a timeout to avoid synchronous state update warning and side effects
+    const timer = setTimeout(() => {
+      if (optimizationTimestamp) {
+        const now = Date.now();
+        const diff = now - optimizationTimestamp;
+        setIsOptimizedRecently(diff < 15 * 60 * 1000);
+      } else {
+        setIsOptimizedRecently(false);
+      }
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [optimizationTimestamp]);
 
   // Local state for editing
   const initialValue = formula !== undefined && formula !== null ? formula : (value || '');
@@ -379,7 +398,9 @@ export const TableCell = React.memo(({
       onContextMenu={e => !isColumnReadOnly && onContextMenu(e, rowId, column.id)}
       title={isColumnReadOnly ? `${column.name} is read-only` : undefined}
       style={{
-        backgroundColor: backgroundColor ? `${backgroundColor}30` : undefined, // 30% opacity for readability
+        backgroundColor: backgroundColor
+          ? `${backgroundColor}30`
+          : isOptimizedRecently ? 'rgba(254, 240, 138, 0.4)' : undefined, // Yellow-200 at 40% opacity
         boxShadow: backgroundColor ? `inset 0 0 15px ${backgroundColor}10` : undefined, // Subtle inner glow
       }}
       onDragOver={(e) => {
@@ -444,6 +465,9 @@ export const TableCell = React.memo(({
     return false;
   }
   if (prevProps.formula !== nextProps.formula) {
+    return false;
+  }
+  if (prevProps.optimizationTimestamp !== nextProps.optimizationTimestamp) {
     return false;
   }
   // If editing, re-render if other critical props change

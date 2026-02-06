@@ -1,11 +1,19 @@
 /**
  * AI Sheet Optimizer Service
  *
- * Analyzes sheet data to suggest improvements using Google Gemini.
+ * Analyzes sheet data to suggest improvements using LangGraph and Tools.
  */
 
 import type { ColumnDefinition, OptimizationSuggestion, TableRow } from '@/app/[locale]/datatable/types';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
+import { MessagesAnnotation, StateGraph } from '@langchain/langgraph';
+import { ToolNode } from '@langchain/langgraph/prebuilt';
+import { optimizerTools } from './tools/mathTools';
+
+// Define the state for our graph
+// We use simple MessagesAnnotation which handles the list of messages
+const OptimizerAnnotation = MessagesAnnotation;
 
 /**
  * Analyzes sheet data and returns a list of optimization suggestions.
@@ -23,82 +31,114 @@ export async function optimizeSheet(
       throw new Error('GEMINI_API_KEY is not configured');
     }
 
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-flash-latest',
-      generationConfig: {
-        responseMimeType: 'application/json',
-        temperature: 0.1, // Low temperature for consistent analysis
-      },
-    });
+    // Initialize Model with Tools
+    const llm = new ChatGoogleGenerativeAI({
+      model: 'gemini-2.0-flash', // Using 2.0 Flash for tool calling support
+      apiKey: process.env.GEMINI_API_KEY,
+      temperature: 0, // Zero temperature for precise tool usage
+    }).bindTools(optimizerTools);
 
-    // Prepare context for the AI
-    // We strictly limit the data size to strictly avoid token limits and keep it fast
+    // Prepare context
+    // Limit data size
     const dataSample = rows.slice(0, 50).map((r) => {
       // Strip internal fields
       const { _cellColors, _formulas, isNew, isDeleted, isEditing, ...rest } = r as any;
       return rest;
     });
 
-    const prompt = `
-      You are a Data Quality Expert. Analyze the following spreadsheet data and suggest concrete improvements.
+    const SYSTEM_PROMPT = `
+      You are a Data Quality Expert. Analyze the spreadsheet data and suggest concrete improvements.
+      
+      You have access to TOOLS to perform calculations. 
+      ALWAYS use the \`sum_values\` or \`calculate_expression\` tools when verifying potential arithmetic fixes.
+      NEVER guess the result of a calculation.
 
       CURRENT COLUMNS:
       ${JSON.stringify(columns.map(c => ({ id: c.id, name: c.name, type: c.type })))}
 
-      DATA SAMPLE (first ${dataSample.length} rows):
+      DATA SAMPLE:
       ${JSON.stringify(dataSample)}
 
       Analyze the data for these specific issues:
-      1. **Wrong Column Types:** e.g., A column named "Price" with type "text" containing only numbers (should be "number"). Or "Date" stored as text.
-      2. **Missing Values:** Can you infer missing values based on patterns? (e.g. if "Status" is empty but "Date Paid" is present, Status might be "Paid"). 
-         *Warning:* Only suggest filling missing values if you are >90% confident.
-      3. **Formatting Inconsistencies:** e.g. "usd", "USD", "Usd" in the same column. Suggest standardizing.
-      4. **Arithmetic Evaluation:** Identify cells that exist as unbound arithmetic expressions (e.g. "+10 +20", "5 * 4", "=10+20" stored as text).
-         - If found, suggest a DATA_FIX to replace the expression with the calculated result. 
-         - Example: Cell value "+4.80 +0.62 +1.370" -> Suggest replacing with "6.79".
-         - Example: Cell value "10 20 30" (space separated numbers) -> Do NOT touch unless it clearly looks like a sum request (context dependent), but prefer explicit operators.
-         - **CRITICAL:** DO NOT calculate dates or phone numbers. Only proper arithmetic expressions.
+      1. **Wrong Column Types:** e.g., "Price" as "text" but containing numbers.
+      2. **Missing Values:** Infer only if confident (>90%).
+      3. **Formatting:** Standardize inconsistencies (e.g. "USD", "usd").
+      4. **Arithmetic & Summation:** Identify cells containing:
+         - Unbound arithmetic (e.g. "+10 +20", "5 * 4").
+         - Lists of numbers (e.g. "10 20 30", "5, 10, 15").
+         
+         ACTION: 
+         - First, CALL THE TOOL to calculate the result.
+         - Then, suggest replacing the cell content with the calculated result.
 
       OUTPUT FORMAT:
-      Return a JSON ARRAY of suggestions. Schema:
+      Your FINAL response must be a JSON ARRAY of suggestions. 
+      Do NOT include markdown formatting (like \`\`\`json) in the final response.
+      
+      Schema:
       [
         {
           "id": "unique_id",
           "type": "COLUMN_TYPE" | "DATA_FIX" | "FORMATTING",
           "title": "Short Title",
-          "description": "Explanation of why",
+          "description": "Explanation",
           "impact": "high" | "medium" | "low",
-          "data": {
-            "before": "Current State (e.g. 'Text')",
-            "after": "Proposed State (e.g. 'Number')",
-            "columnId": "affected_col_id",
-            "rowId": "affected_row_id (for single cell fixes)",
-            "newType": "new_column_type (for type changes)",
-            "value": "new_value (for cell updates)"
-          },
-          "action": {
-            "type": "CHANGE_COLUMN_TYPE" | "UPDATE_CELL",
-            "columnId": "...", 
-            "newType": "...",
-            "rowId": "...",
-            "value": "..."
-          }
+          "data": { "before": "...", "after": "...", "columnId": "...", "rowId": "...", "value": "..." },
+          "action": { "type": "CHANGE_COLUMN_TYPE" | "UPDATE_CELL", "columnId": "...", "newType": "...", "rowId": "...", "value": "..." }
         }
       ]
-
-      RULES:
-      - Be conservative. Only suggest changes that genuinely improve the sheet.
-      - If "impact" is low, you can skip it.
-      - Return an empty array [] if the sheet is already optimal.
+      
+      If no improvements found, return [].
     `;
 
-    const result = await model.generateContent(prompt);
-    const responseText = result.response.text();
+    // Define Nodes
+    const callModel = async (state: typeof OptimizerAnnotation.State) => {
+      const { messages } = state;
+      const response = await llm.invoke(messages);
+      return { messages: [response] };
+    };
+
+    const toolNode = new ToolNode(optimizerTools);
+
+    const shouldContinue = (state: typeof OptimizerAnnotation.State) => {
+      const { messages } = state;
+      const lastMessage = messages[messages.length - 1];
+      // Cast to any to safely access tool_calls if types are strict
+      if (lastMessage && (lastMessage as any).tool_calls?.length) {
+        return 'tools';
+      }
+      return '__end__';
+    };
+
+    // Build Graph
+    const workflow = new StateGraph(OptimizerAnnotation)
+      .addNode('agent', callModel)
+      .addNode('tools', toolNode)
+      .addEdge('__start__', 'agent')
+      .addConditionalEdges('agent', shouldContinue)
+      .addEdge('tools', 'agent');
+
+    const app = workflow.compile();
+
+    // Invoke Graph
+    const result = await app.invoke({
+      messages: [new SystemMessage(SYSTEM_PROMPT), new HumanMessage('Analyze this sheet.')],
+    });
+
+    const lastMessage = result.messages[result.messages.length - 1];
+    if (!lastMessage) {
+      return [];
+    }
+
+    let responseText = typeof lastMessage.content === 'string'
+      ? lastMessage.content
+      : JSON.stringify(lastMessage.content);
+
+    // Sanitize markdown
+    responseText = responseText.replace(/```json/g, '').replace(/```/g, '').trim();
 
     try {
       const suggestions = JSON.parse(responseText) as OptimizationSuggestion[];
-      // Validate/Sanitize basic structure if needed
       return suggestions.filter(s => s.title && s.action);
     } catch {
       console.error('Failed to parse AI optimization response:', responseText);
@@ -106,6 +146,7 @@ export async function optimizeSheet(
     }
   } catch (error) {
     console.error('Error in optimizeSheet:', error);
-    throw error;
+    // Fallback or rethrow
+    return [];
   }
 }
