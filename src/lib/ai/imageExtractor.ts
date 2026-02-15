@@ -6,7 +6,7 @@
  */
 
 import type { ColumnDefinition } from '@/models/DynamicSheetSchema';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import OpenAI from 'openai';
 
 /**
  * Result from AI image extraction
@@ -51,49 +51,39 @@ export async function extractDataFromImage(
 ): Promise<ExtractionResult[]> {
   try {
     // Check if API key is configured
-    if (!process.env.GEMINI_API_KEY) {
+    if (!process.env.OPENAI_API_KEY) {
       return [{
         isBusinessData: false,
-        rejectionReason: 'Gemini API key is not configured. Please add GEMINI_API_KEY to your .env file.',
+        rejectionReason: 'OpenAI API key is not configured. Please add OPENAI_API_KEY to your .env file.',
       }];
     }
 
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-flash-latest',
-      generationConfig: {
-        responseMimeType: 'application/json',
-        temperature: 0,
-      },
+    const openai = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY,
     });
 
     // Normalize input to array
     const imageUrls = Array.isArray(images) ? images : [images];
 
-    // Process all images
-    const imageParts = imageUrls.map((url, index) => {
-      let base64Data = '';
-      let mimeType = 'image/jpeg';
-
-      if (url.startsWith('data:')) {
-        const match = url.match(/^data:([^;]+);base64,(.+)$/);
-        if (match && match[1] && match[2]) {
-          mimeType = match[1];
-          base64Data = match[2];
-        }
-      } else {
-        throw new Error(`Invalid image format for image ${index + 1}. Must be base64 data URL.`);
+    // Process all images into OpenAI content format
+    const imageContentParts = imageUrls.map((url, index) => {
+      // Validate inputs are data URLs if possible, though OpenAI SDK handles URLs too.
+      // The previous implementation strictly checked for data URLs, we can relax or keep it.
+      // Keeping it safe for now:
+      if (!url.startsWith('data:') && !url.startsWith('http')) {
+        throw new Error(`Invalid image format for image ${index + 1}. Must be base64 data URL or HTTP URL.`);
       }
 
       return {
-        inlineData: {
-          data: base64Data,
-          mimeType,
+        type: 'image_url',
+        image_url: {
+          url,
+          detail: 'high', // "high" | "low" | "auto"
         },
-      };
+      } as const;
     });
 
-    const prompt = `You are a precise tabular data extraction assistant. Your ONLY job is to extract data from TABLES (rows and columns).
+    const SYSTEM_PROMPT = `You are a precise tabular data extraction assistant. Your ONLY job is to extract data from TABLES (rows and columns).
     
     You may receive MULTIPLE images.
     - **RELATED IMAGES (e.g. Page 1 & 2 of same list):** MERGE them into a SINGLE table object.
@@ -158,17 +148,48 @@ Guidelines:
 - If merging multiple images, ensure no duplicate header rows are included in the data rows
 - **REMINDER: DO NOT DEDUPLICATE DATA ROWS.** Capture every single row visible in the tables.`;
 
-    const result = await model.generateContent([
-      prompt,
-      ...imageParts,
-    ]);
+    const response = await openai.chat.completions.create({
+      model: process.env.OPENAI_MODEL || 'gpt-5-mini', // Configuration hook for user
+      messages: [
+        {
+          role: 'system',
+          content: SYSTEM_PROMPT,
+        },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Extract data from these images into JSON format.' },
+            ...imageContentParts,
+          ],
+        },
+      ],
+      response_format: { type: 'json_object' }, // Enforce valid JSON
+      temperature: 1,
+      max_completion_tokens: 4096,
+    });
 
-    const responseText = result.response.text();
+    const responseText = response.choices[0]?.message?.content || '[]';
 
     // Parse JSON
     let parsedResult: ExtractionResult | ExtractionResult[];
     try {
+      // Sometimes models wrap in { "data": [...] } or similar despite instructions,
+      // but json_object mode usually respects the schema if provided in prompt.
+      // However, we didn't provide a strict schema in the API call (json_schema is strict mode), just in prompt.
       parsedResult = JSON.parse(responseText);
+
+      // Handle case where it might be wrapped in a root object key like "tables" or "results" if the model hallucinates a wrapper
+      if (!Array.isArray(parsedResult) && parsedResult && typeof parsedResult === 'object') {
+        // Check if it has a property that is an array
+        const keys = Object.keys(parsedResult);
+        const firstKey = keys[0];
+        if (keys.length === 1 && firstKey && Array.isArray((parsedResult as any)[firstKey])) {
+          parsedResult = (parsedResult as any)[firstKey];
+        } else if ('isBusinessData' in parsedResult) {
+          // It's a single object result
+          parsedResult = [parsedResult as ExtractionResult];
+        }
+      }
     } catch {
       console.error('Failed to parse AI response:', responseText);
       throw new Error('AI returned invalid JSON format');
@@ -178,7 +199,7 @@ Guidelines:
     const resultsArray = Array.isArray(parsedResult) ? parsedResult : [parsedResult];
 
     // Filter valid results
-    const validResults = resultsArray.filter(res => res.isBusinessData && res.columns && res.rows && res.rows.length > 0);
+    const validResults = resultsArray.filter(res => res?.isBusinessData && res.columns && res.rows && res.rows.length > 0);
 
     if (validResults.length === 0) {
       // If specific rejection reason exists in the first result, prioritize it
@@ -206,19 +227,28 @@ Guidelines:
 /**
  * Estimates the cost of extracting data from an image
  *
- * GPT-4o-mini pricing (as of 2024):
- * - Input: $0.15 / 1M tokens
- * - Output: $0.60 / 1M tokens
- * - Images: ~85 tokens per image (low detail)
+ * OpenAI GPT-4o Pricing (Estimate):
+ * - Input: ~$5.00 / 1M tokens
+ * - Output: ~$15.00 / 1M tokens
+ * - Images: ~$0.003825 per image (High res 1080p)
+ *
+ * GPT-4o-mini is significantly cheaper ($0.15/$0.60 per 1M).
+ * GPT-5-mini is assumed to be competitive.
  *
  * @returns Estimated cost in USD
  */
-export function estimateExtractionCost(imageCount: number = 1): number {
-  const inputTokens = 500 + (85 * imageCount); // System prompt + images
-  const outputTokens = 800; // Estimated output
+export function estimateExtractionCost(imageCount = 1): number {
+  // Using GPT-4o-mini pricing as a baseline for "faster/cheaper" model
+  const inputTokens = 500 + (1000 * imageCount); // System prompt + image tokens (estimate)
+  const outputTokens = 1000; // Estimated output
 
+  // Pricing for GPT-4o-mini (approx)
+  // Input: $0.15 / 1M
+  // Output: $0.60 / 1M
   const inputCost = (inputTokens / 1_000_000) * 0.15;
   const outputCost = (outputTokens / 1_000_000) * 0.60;
+
+  // Image handling in 4o-mini is essentially token based
 
   return inputCost + outputCost;
 }

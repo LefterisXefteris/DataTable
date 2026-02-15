@@ -6,9 +6,9 @@
 
 import type { ColumnDefinition, OptimizationSuggestion, TableRow } from '@/app/[locale]/datatable/types';
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
-import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { MessagesAnnotation, StateGraph } from '@langchain/langgraph';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
+import { ChatOpenAI } from '@langchain/openai';
 import { optimizerTools } from './tools/mathTools';
 
 // Define the state for our graph
@@ -27,20 +27,21 @@ export async function optimizeSheet(
   rows: TableRow[],
 ): Promise<OptimizationSuggestion[]> {
   try {
-    if (!process.env.GEMINI_API_KEY) {
-      throw new Error('GEMINI_API_KEY is not configured');
+    if (!process.env.OPENAI_API_KEY) {
+      throw new Error('OPENAI_API_KEY is not configured');
     }
 
     // Initialize Model with Tools
-    const llm = new ChatGoogleGenerativeAI({
-      model: 'gemini-2.0-flash', // Using 2.0 Flash for tool calling support
-      apiKey: process.env.GEMINI_API_KEY,
+    // Using ChatOpenAI for GPT-5-mini / GPT-4o
+    const llm = new ChatOpenAI({
+      modelName: process.env.OPENAI_MODEL || 'gpt-5-mini', // Configuration hook
+      openAIApiKey: process.env.OPENAI_API_KEY,
       temperature: 0, // Zero temperature for precise tool usage
     }).bindTools(optimizerTools);
 
     // Prepare context
-    // Limit data size
-    const dataSample = rows.slice(0, 50).map((r) => {
+    // Limit data size (Reduced to 20 to prevent Rate Limit 429 and improve speed)
+    const dataSample = rows.slice(0, 20).map((r) => {
       // Strip internal fields
       const { _cellColors, _formulas, isNew, isDeleted, isEditing, ...rest } = r as any;
       return rest;
@@ -50,8 +51,8 @@ export async function optimizeSheet(
       You are a Data Quality Expert. Analyze the spreadsheet data and suggest concrete improvements.
       
       You have access to TOOLS to perform calculations. 
-      ALWAYS use the \`sum_values\` or \`calculate_expression\` tools when verifying potential arithmetic fixes.
-      NEVER guess the result of a calculation.
+      Use \`sum_values\` or \`calculate_expression\` logic for complex arithmetic or verification.
+      For simple arithmetic, you may calculate it directly to save time.
 
       CURRENT COLUMNS:
       ${JSON.stringify(columns.map(c => ({ id: c.id, name: c.name, type: c.type })))}
@@ -118,10 +119,44 @@ export async function optimizeSheet(
       .addConditionalEdges('agent', shouldContinue)
       .addEdge('tools', 'agent');
 
+    // Compile Graph
     const app = workflow.compile();
 
-    // Invoke Graph
-    const result = await app.invoke({
+    // Helper for exponential backoff
+    const invokeWithRetry = async (input: any, maxRetries = 1) => { // Reduced retries to 1 to avoid "forever" hanging
+      let attempt = 0;
+      while (attempt <= maxRetries) { // Changed to <= to allow the initial attempt + retries
+        try {
+          return await app.invoke(input);
+        } catch (error: any) {
+          attempt++;
+          const errorMessage = error?.message || '';
+
+          // CRITICAL: Check for Quota Exceeded vs Rate Limit
+          // "Quota exceeded" means we probably can't succeed by waiting a few seconds.
+          const isQuotaExceeded = errorMessage.includes('Quota exceeded') || errorMessage.includes('opted out of sharing') || errorMessage.includes('insufficient_quota');
+          if (isQuotaExceeded) {
+            console.error('OpenAI Quota Exceeded - Aborting retries');
+            throw error; // Fail fast
+          }
+
+          // Check for transient 429 (Rate Limit)
+          const isRateLimit = error?.status === 429 || errorMessage.includes('429');
+
+          if (isRateLimit && attempt <= maxRetries) {
+            const delay = (2 ** attempt) * 1000 + Math.random() * 1000;
+            console.warn(`OpenAI API 429 (Rate Limit). Retrying in ${Math.round(delay)}ms... (Attempt ${attempt}/${maxRetries})`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+            continue;
+          }
+          throw error;
+        }
+      }
+      throw new Error('Max retries exceeded');
+    };
+
+    // Invoke Graph with Retry
+    const result = await invokeWithRetry({
       messages: [new SystemMessage(SYSTEM_PROMPT), new HumanMessage('Analyze this sheet.')],
     });
 
