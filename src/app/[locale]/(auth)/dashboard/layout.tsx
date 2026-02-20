@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Outfit } from 'next/font/google';
+
 import Link from 'next/link';
 
 import { DashboardNav } from '@/components/DashboardNav';

@@ -1,10 +1,12 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import { and, eq } from 'drizzle-orm';
+import OpenAI from 'openai';
 import { buildToolDefinitions, executeTool, getExecutableTools } from '@/lib/agents/runtime';
 import { db } from '@/libs/DB';
 import { integrations } from '@/models/Schema';
 
-const genAI = new GoogleGenerativeAI(process.env.GOOGLE_GEMINI_API_KEY!);
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+});
 
 export async function handleAgentChat(
   userId: string,
@@ -27,11 +29,6 @@ export async function handleAgentChat(
   const toolsMap = await getExecutableTools(userIntegrations);
   const toolDefs = buildToolDefinitions(toolsMap);
 
-  const model = genAI.getGenerativeModel({
-    model: 'gemini-1.5-pro',
-    tools: [{ functionDeclarations: toolDefs }],
-  });
-
   const systemPrompt = `You are an AI assistant helping manage an e-commerce business. You have access to the following connected services: ${userIntegrations.map(i => i.provider).join(', ')}.
 
 When the user asks about orders, inventory, customers, or other business data, use the available tools to fetch real information.
@@ -42,52 +39,56 @@ Context:
 ${typeof context === 'string' ? context : JSON.stringify(context, null, 2)}
 `;
 
-  const chat = model.startChat({
-    history: [], // TODO: map history from route if possible
-    systemInstruction: systemPrompt,
-  });
+  const messages: any[] = [
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: message },
+  ];
 
-  // Run the chat with tool calling loop
-  let currentInput = message;
   let iterations = 0;
   const maxIterations = 10;
 
   while (iterations < maxIterations) {
     iterations++;
 
-    // Send message (first iteration is user message, subsequent are function results)
-    const result = await chat.sendMessage(currentInput);
-    const response = result.response;
+    const response = await openai.chat.completions.create({
+      model: 'gpt-5.2',
+      messages,
+      tools: toolDefs.length > 0 ? toolDefs.map(t => ({ type: 'function', function: t })) : undefined,
+    });
 
-    const functionCalls = response.functionCalls();
+    const responseMessage = response.choices[0]?.message;
+    if (!responseMessage) {
+      return 'Error: No response from AI';
+    }
+    messages.push(responseMessage);
 
-    if (!functionCalls || functionCalls.length === 0) {
-      return response.text();
+    const toolCalls = responseMessage.tool_calls;
+
+    if (!toolCalls || toolCalls.length === 0) {
+      return responseMessage.content;
     }
 
     // Execute function calls
-    const functionResults = [];
-    for (const call of functionCalls) {
-      try {
-        const toolResult = await executeTool(call.name, call.args, toolsMap);
-        functionResults.push({
-          functionResponse: {
-            name: call.name,
-            response: toolResult,
-          },
-        });
-      } catch (error) {
-        functionResults.push({
-          functionResponse: {
-            name: call.name,
-            response: { error: error instanceof Error ? error.message : 'Error' },
-          },
-        });
-      }
-    }
+    for (const toolCall of toolCalls) {
+      let toolResultContent = '';
+      // Cast to any to avoid strict type issues
+      const fn = (toolCall as any).function;
 
-    // Send results back
-    currentInput = functionResults as any;
+      try {
+        const args = JSON.parse(fn.arguments);
+        const toolResult = await executeTool(fn.name, args, toolsMap);
+        toolResultContent = JSON.stringify(toolResult);
+      } catch (error) {
+        toolResultContent = JSON.stringify({ error: error instanceof Error ? error.message : 'Error' });
+      }
+
+      messages.push({
+        tool_call_id: toolCall.id,
+        role: 'tool',
+        name: fn.name,
+        content: toolResultContent,
+      });
+    }
   }
 
   return 'I\'m sorry, I seem to be stuck in a loop trying to answer your request.';

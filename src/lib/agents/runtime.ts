@@ -1,11 +1,13 @@
 import type { Tool } from '@/lib/integrations/base';
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import { eq, inArray, sql } from 'drizzle-orm';
+import OpenAI from 'openai';
 import { getIntegration } from '@/lib/integrations/registry';
 import { db } from '@/libs/DB';
 import { agents, integrations, runs } from '@/models/Schema';
 
-const genAI = new GoogleGenerativeAI(process.env.GOOGLE_GEMINI_API_KEY!);
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+});
 
 export async function executeAgent(
   agentId: string,
@@ -92,21 +94,13 @@ async function runAgentLoop(
   toolDefinitions: any[],
   executableTools: Map<string, { tool: Tool; integrationRecord: any }>,
 ) {
-  // Setup model with tools
-  const modelConfig: any = { model: 'gemini-1.5-pro' };
+  const modelName = 'gpt-5.2';
 
-  if (toolDefinitions.length > 0) {
-    modelConfig.tools = [{ functionDeclarations: toolDefinitions }];
-  }
+  const messages: any[] = [
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: JSON.stringify(input) },
+  ];
 
-  const model = genAI.getGenerativeModel(modelConfig);
-
-  const chat = model.startChat({
-    history: [],
-    systemInstruction: systemPrompt,
-  });
-
-  let currentInput = JSON.stringify(input);
   let iterations = 0;
   const maxIterations = 10;
 
@@ -114,79 +108,83 @@ async function runAgentLoop(
     iterations++;
 
     // Send message to LLM
-    const result = await chat.sendMessage(currentInput);
-    const response = result.response;
-    const responseText = response.text();
-
-    // Log to trace
-    await appendTrace(runId, {
-      type: 'thought',
-      timestamp: new Date().toISOString(),
-      content: responseText,
+    const response = await openai.chat.completions.create({
+      model: modelName,
+      messages,
+      tools: toolDefinitions.length > 0 ? toolDefinitions.map(t => ({ type: 'function', function: t })) : undefined,
     });
 
-    // Check for function calls
-    // Gemini API v1beta uses functionCalls() inside response, or candidates[0].content.parts
-    const functionCalls = response.functionCalls();
+    const responseMessage = response.choices[0]?.message;
+    if (!responseMessage) {
+      throw new Error('No response from OpenAI');
+    }
+    const responseText = responseMessage.content;
 
-    if (!functionCalls || functionCalls.length === 0) {
+    // Add assistant response to history
+    messages.push(responseMessage);
+
+    // Log to trace
+    if (responseText) {
+      await appendTrace(runId, {
+        type: 'thought',
+        timestamp: new Date().toISOString(),
+        content: responseText,
+      });
+    }
+
+    // Check for function calls
+    const toolCalls = responseMessage.tool_calls;
+
+    if (!toolCalls || toolCalls.length === 0) {
       // No more tool calls, we're done
       return {
-        response: responseText,
+        response: responseText || '',
         iterations,
       };
     }
 
     // Execute each function call
-    const functionResults = [];
-    for (const call of functionCalls) {
+    for (const toolCall of toolCalls) {
+      // Cast to any to avoid strict type issues
+      const fn = (toolCall as any).function;
+
       await appendTrace(runId, {
         type: 'tool_call',
         timestamp: new Date().toISOString(),
-        content: { name: call.name, args: call.args },
+        content: { name: fn.name, args: fn.arguments },
       });
 
+      let toolResultContent = '';
       try {
-        const toolResult = await executeTool(call.name, call.args, executableTools);
+        const args = JSON.parse(fn.arguments);
+        const toolResult = await executeTool(fn.name, args, executableTools);
+        toolResultContent = JSON.stringify(toolResult);
 
         await appendTrace(runId, {
           type: 'tool_result',
           timestamp: new Date().toISOString(),
-          content: { name: call.name, result: toolResult },
-        });
-
-        functionResults.push({
-          functionResponse: {
-            name: call.name,
-            response: toolResult,
-          },
+          content: { name: fn.name, result: toolResult },
         });
       } catch (error) {
         const errorMsg = error instanceof Error ? error.message : 'Tool execution failed';
+        toolResultContent = JSON.stringify({ error: errorMsg });
+
         await appendTrace(runId, {
           type: 'tool_result',
           timestamp: new Date().toISOString(),
-          content: { name: call.name, error: errorMsg }, // Log error in trace
-        });
-
-        functionResults.push({
-          functionResponse: {
-            name: call.name,
-            response: { error: errorMsg },
-          },
+          content: { name: fn.name, error: errorMsg },
         });
       }
-    }
 
-    // Send function results back to LLM
-    // Gemini expects plain array of functionResponse
-    currentInput = functionResults as any;
-    // Note: sendMessage accepts Part[] or string. functionResults needs to be structured correctly.
-    // Ideally use chat.sendMessage(functionResults) where functionResults matches content structure.
-    // But basic sendMessage might take 'user' role automatically?
-    // Actually passing objects usually implies parts. I'll rely on the array being interpreted or adjust if SDK complains.
-    // SDK check: chat.sendMessage([{ part: ... }])
-    // functionResults is array of { functionResponse: ... } which fits 'part' structure roughly.
+      // Add tool result to history
+      messages.push({
+        tool_call_id: toolCall.id,
+        role: 'tool',
+        name: fn.name,
+        content: toolResultContent,
+      });
+    }
+    // Loop continues to send tool results back to model
   }
 
   throw new Error('Agent exceeded maximum iterations');

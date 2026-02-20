@@ -29,6 +29,7 @@ export function ParticleBackground() {
 
   const [particles, setParticles] = useState<Particle[]>([]);
   const [mounted, setMounted] = useState(false);
+  const particlesRef = useRef<Particle[]>([]);
 
   useEffect(() => {
     // Generate particles
@@ -55,6 +56,7 @@ export function ParticleBackground() {
 
     // Initialize refs
     particleRefs.current = Array.from({ length: particleCount });
+    particlesRef.current = newParticles;
 
     // Wrap in setTimeout to avoid "synchronous setState in effect" linter warning
     const timer = setTimeout(() => {
@@ -75,35 +77,41 @@ export function ParticleBackground() {
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('resize', handleResize);
 
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('resize', handleResize);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!mounted || particles.length === 0) {
-      return;
-    }
-
     const animate = () => {
       const { width, height } = dimensionsRef.current;
       const mouseX = mouseRef.current.x;
       const mouseY = mouseRef.current.y;
-
       const centerX = width / 2;
       const centerY = height / 2;
 
-      particles.forEach((particle, i) => {
+      particlesRef.current.forEach((particle, i) => {
         const el = particleRefs.current[i];
         if (!el) {
           return;
         }
 
+        // Antigravity / Repulsion Effect
+        const dx = particle.x - mouseX;
+        const dy = particle.y - mouseY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const interactionRadius = 250;
+
+        if (dist < interactionRadius) {
+          const force = (interactionRadius - dist) / interactionRadius;
+          const repulsionStrength = 25;
+
+          const moveX = (dx / dist) * force * repulsionStrength * particle.depth;
+          const moveY = (dy / dist) * force * repulsionStrength * particle.depth;
+
+          particle.x += moveX;
+          particle.y += moveY;
+        }
+
+        // Standard movement
         particle.x += particle.speedX;
         particle.y += particle.speedY;
 
+        // Boundary checks
         if (particle.x < -150) {
           particle.x = width + 20;
         }
@@ -117,6 +125,7 @@ export function ParticleBackground() {
           particle.y = -30;
         }
 
+        // Apply visual transform
         const parallaxX = (mouseX - centerX) * particle.depth * 0.03;
         const parallaxY = (mouseY - centerY) * particle.depth * 0.03;
 
@@ -126,14 +135,18 @@ export function ParticleBackground() {
       frameRef.current = requestAnimationFrame(animate);
     };
 
+    // Start animation
     frameRef.current = requestAnimationFrame(animate);
 
     return () => {
+      clearTimeout(timer);
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('resize', handleResize);
       if (frameRef.current) {
         cancelAnimationFrame(frameRef.current);
       }
     };
-  }, [mounted, particles]);
+  }, []);
 
   return (
     <div

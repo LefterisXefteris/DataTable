@@ -2041,6 +2041,49 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                           allSheets={sheets}
                           currentSheetId={activeSheetId}
                         />
+                        <tfoot className="sticky bottom-0 z-10 bg-muted/90 font-medium shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] backdrop-blur-sm">
+                          <tr>
+                            {activeSheet.columns.map((col, index) => {
+                              // Calculate integer/float sum for numeric columns
+                              let sum = 0;
+                              // Check if column is numeric type or has numeric-sounding ID
+                              const isNumberCol = col.type === 'number'
+                                || col.id.toLowerCase().includes('price')
+                                || col.id.toLowerCase().includes('cost')
+                                || col.id.toLowerCase().includes('stock')
+                                || col.id.toLowerCase().includes('qty')
+                                || col.id.toLowerCase().includes('total');
+
+                              if (isNumberCol) {
+                                sum = displayRows.reduce((acc, row) => {
+                                  // Handle potentially formulated strings or currency strings
+                                  const rawVal = String(row[col.id] || '0').replace(/[^0-9.-]+/g, '');
+                                  const val = Number.parseFloat(rawVal);
+                                  return acc + (Number.isNaN(val) ? 0 : val);
+                                }, 0);
+                              }
+
+                              const isCurrency = col.id.toLowerCase().includes('price') || col.id.toLowerCase().includes('cost') || col.id.toLowerCase().includes('total');
+
+                              return (
+                                <td key={col.id} className="border-t border-border px-6 py-3 text-left text-[13px]">
+                                  {index === 0 && <span className="mr-2 text-muted-foreground">Total</span>}
+                                  {isNumberCol && sum !== 0
+                                    ? (
+                                        <span className="font-mono">
+                                          {new Intl.NumberFormat('en-US', {
+                                            style: isCurrency ? 'currency' : 'decimal',
+                                            currency: 'USD',
+                                            maximumFractionDigits: 2,
+                                          }).format(sum)}
+                                        </span>
+                                      )
+                                    : null}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        </tfoot>
                       </table>
                     </DndContext>
                   </div>

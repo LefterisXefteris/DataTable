@@ -1,18 +1,18 @@
 import type { BaseMessage } from '@langchain/core/messages';
 import { SystemMessage } from '@langchain/core/messages';
-import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { MessagesAnnotation, StateGraph } from '@langchain/langgraph';
+import { ChatOpenAI } from '@langchain/openai';
 
 // Define the state for our graph
 // We use the standard MessagesAnnotation which provides a 'messages' array
 export type AgentState = typeof MessagesAnnotation.State;
 
 // Initialize the model
-const model = new ChatGoogleGenerativeAI({
-  model: 'gemini-2.0-flash',
-  apiKey: process.env.GEMINI_API_KEY,
+const model = new ChatOpenAI({
+  modelName: 'gpt-5.2',
+  openAIApiKey: process.env.OPENAI_API_KEY,
   temperature: 0.3,
-  maxOutputTokens: 2000,
+  // maxOutputTokens not directly supported in constructor same way, but handled by model defaults or binds
 });
 
 // System Prompt with strict Column ID enforcement
@@ -31,7 +31,7 @@ You have access to a spreadsheet-like interface. You can:
 When the user asks to create a sheet, try to match it to one of these templates:
 - **Guest List** ('guestList'): For reservations, front desk, and VIP handling.
 - **Housekeeping** ('housekeeping'): For room status, cleaning schedules, and maintenance.
-- **Menu Management** ('menuManagement'): For restaurant dishes, prices, and inventory.
+- **Menu Management** ('menu'): For restaurant dishes, prices, and inventory.
 - **Events** ('events'): For banquet orders, weddings, and function sheets.
 - **Staff Rota** ('staffRota'): For scheduling shifts.
 - **Inventory** ('inventory'): For stock keeping.

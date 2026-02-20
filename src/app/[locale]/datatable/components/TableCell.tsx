@@ -67,18 +67,22 @@ export const TableCell = React.memo(({
   const [isOptimizedRecently, setIsOptimizedRecently] = React.useState(false);
 
   useEffect(() => {
-    // Check in a timeout to avoid synchronous state update warning and side effects
-    const timer = setTimeout(() => {
-      if (optimizationTimestamp) {
+    if (optimizationTimestamp) {
+      // Use requestAnimationFrame to avoid "synchronous state update" warning
+      // while ensuring the update happens as soon as possible after render.
+      const frameId = requestAnimationFrame(() => {
         const now = Date.now();
         const diff = now - optimizationTimestamp;
         setIsOptimizedRecently(diff < 15 * 60 * 1000);
-      } else {
-        setIsOptimizedRecently(false);
-      }
-    }, 0);
+      });
+      return () => cancelAnimationFrame(frameId);
+    }
 
-    return () => clearTimeout(timer);
+    // If no timestamp, ensure it's false
+    const frameId = requestAnimationFrame(() => {
+      setIsOptimizedRecently(false);
+    });
+    return () => cancelAnimationFrame(frameId);
   }, [optimizationTimestamp]);
 
   // Local state for editing
@@ -398,10 +402,16 @@ export const TableCell = React.memo(({
       onContextMenu={e => !isColumnReadOnly && onContextMenu(e, rowId, column.id)}
       title={isColumnReadOnly ? `${column.name} is read-only` : undefined}
       style={{
-        backgroundColor: backgroundColor
-          ? `${backgroundColor}30`
-          : isOptimizedRecently ? 'rgba(254, 240, 138, 0.4)' : undefined, // Yellow-200 at 40% opacity
-        boxShadow: backgroundColor ? `inset 0 0 15px ${backgroundColor}10` : undefined, // Subtle inner glow
+        backgroundColor: isOptimizedRecently
+          ? 'rgba(187, 247, 208, 0.8)' // Priority to optimization highlight (Green)
+          : backgroundColor
+            ? `${backgroundColor}30`
+            : undefined,
+        boxShadow: isOptimizedRecently
+          ? 'inset 0 0 15px rgba(187, 247, 208, 0.4)' // Stronger glow for optimization (Green)
+          : backgroundColor
+            ? `inset 0 0 15px ${backgroundColor}10`
+            : undefined,
       }}
       onDragOver={(e) => {
         if (!isColumnReadOnly) {

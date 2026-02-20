@@ -36,7 +36,6 @@ export function Footer() {
           <div className="flex flex-col gap-4">
             <h4 className="font-semibold text-foreground">Product</h4>
             <Link href="#features" className="text-sm text-muted-foreground transition-colors hover:text-foreground">Features</Link>
-            <Link href="#pricing" className="text-sm text-muted-foreground transition-colors hover:text-foreground">Pricing</Link>
             <Link href="/dashboard" className="text-sm text-muted-foreground transition-colors hover:text-foreground">Dashboard</Link>
           </div>
 

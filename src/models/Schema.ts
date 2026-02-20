@@ -50,31 +50,6 @@ export const tableData = pgTable('TableData', {
 ]);
 
 /**
- * Subscriptions Table
- * Stripe subscription management for SaaS billing
- *
- * Plans: 'free', 'basic', 'pro', 'enterprise'
- * Status: 'active', 'inactive', 'canceled', 'past_due'
- *
- * Security: userId is UNIQUE - one subscription per user
- */
-export const subscriptions = pgTable('Subscriptions', {
-  id: serial().primaryKey().notNull(),
-  userId: varchar('userId', { length: 255 }).notNull().unique(), // One subscription per user
-  stripeCustomerId: varchar('stripeCustomerId', { length: 255 }).unique(), // Stripe customer ID (cus_xxx)
-  stripeSubscriptionId: varchar('stripeSubscriptionId', { length: 255 }).unique(), // Stripe subscription ID (sub_xxx)
-  stripePriceId: varchar('stripePriceId', { length: 255 }), // Stripe price ID (price_xxx)
-  stripeCurrentPeriodEnd: timestamp('stripeCurrentPeriodEnd'), // When subscription renews
-  plan: varchar({ length: 50 }).notNull().default('free'), // Current plan tier
-  status: varchar({ length: 50 }).notNull().default('inactive'), // Subscription status
-  createdAt: timestamp('createdAt').defaultNow().notNull(),
-  updatedAt: timestamp('updatedAt').defaultNow().notNull(),
-}, table => [
-  // Index for status checks (e.g., finding all active subscriptions)
-  index('Subscriptions_status_idx').on(table.status),
-]);
-
-/**
  * Drizzle Migrations Table (Internal)
  * Tracks applied database migrations - DO NOT MODIFY MANUALLY
  */

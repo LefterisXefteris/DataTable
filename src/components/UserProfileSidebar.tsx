@@ -1,9 +1,7 @@
 'use client';
 
 import { SignOutButton, useUser } from '@clerk/nextjs';
-import { Calendar, LogOut, Mail, Settings, Shield, Sparkles, User, Zap } from 'lucide-react';
-import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { LogOut, Mail, Settings, Shield, User } from 'lucide-react';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -23,23 +21,6 @@ type UserProfileSidebarProps = {
 
 export function UserProfileSidebar({ open, onOpenChangeAction }: UserProfileSidebarProps) {
   const { user, isLoaded } = useUser();
-  const [subscription, setSubscription] = useState<any>(null);
-  const [loadingSubscription, setLoadingSubscription] = useState(true);
-
-  useEffect(() => {
-    if (open && isLoaded) {
-      fetch('/api/subscription')
-        .then(res => res.json())
-        .then((data) => {
-          setSubscription(data);
-          setLoadingSubscription(false);
-        })
-        .catch((error) => {
-          console.error('Error fetching subscription:', error);
-          setLoadingSubscription(false);
-        });
-    }
-  }, [open, isLoaded]);
 
   if (!isLoaded) {
     return null;
@@ -122,68 +103,8 @@ export function UserProfileSidebar({ open, onOpenChangeAction }: UserProfileSide
 
             <Separator className="bg-border" />
 
-            {/* Subscription Section */}
-            <div>
-              <h4 className="mb-4 flex items-center gap-2 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-                <Sparkles className="h-4 w-4 text-purple-500" />
-                Subscription Plan
-              </h4>
-
-              {loadingSubscription
-                ? (
-                    <div className="flex h-32 animate-pulse items-center justify-center rounded-xl border border-border bg-muted/20">
-                      <div className="h-6 w-6 animate-spin rounded-full border-2 border-purple-500 border-t-transparent" />
-                    </div>
-                  )
-                : (
-                    <div className="rounded-xl border border-purple-500/30 bg-linear-to-br from-purple-500/10 to-indigo-500/10 p-5 shadow-inner">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <Zap className="h-5 w-5 fill-purple-400/20 text-purple-500" />
-                            <span className="text-lg font-bold text-foreground capitalize">
-                              {subscription?.plan || 'Free'}
-                              {' '}
-                              Plan
-                            </span>
-                          </div>
-
-                          {subscription?.status && subscription.status !== 'active'
-                            ? (
-                                <p className="mt-1 inline-block rounded-full bg-yellow-500/10 px-2 py-0.5 text-xs font-medium text-yellow-500">
-                                  {subscription.status}
-                                </p>
-                              )
-                            : (
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                  {subscription?.plan === 'free'
-                                    ? 'Upgrade to unlock premium features'
-                                    : 'Your plan is active and running'}
-                                </p>
-                              )}
-                        </div>
-                      </div>
-
-                      {subscription?.stripeCurrentPeriodEnd && (
-                        <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-                          <Calendar className="h-3.5 w-3.5" />
-                          <span>
-                            Renews on
-                            {new Date(subscription.stripeCurrentPeriodEnd).toLocaleDateString()}
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="mt-5">
-                        <Link href="/pricing" className="block">
-                          <Button className="w-full bg-white font-semibold text-zinc-900 shadow-lg shadow-purple-500/10 transition-all hover:bg-zinc-200 hover:shadow-purple-500/20">
-                            {subscription?.plan === 'free' ? 'Upgrade to Pro' : 'Manage Subscription'}
-                          </Button>
-                        </Link>
-                      </div>
-                    </div>
-                  )}
-            </div>
+            {/* Subscription Section Removed for Agentic Pivot */}
+            {/* <div>...</div> */}
 
             <Separator className="bg-white/10" />
 

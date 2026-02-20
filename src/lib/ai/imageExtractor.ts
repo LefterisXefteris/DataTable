@@ -121,7 +121,7 @@ Always return a JSON ARRAY of objects. Each object represents a distinct table/d
 [
   {
     "isBusinessData": true,
-    "dataType": "inventory|menu|contacts|products|tasks|employees|clients|suppliers|orders|expenses|sales|other",
+    "dataType": "inventory|menu|staff_rota|contacts|products|tasks|employees|clients|suppliers|orders|expenses|sales|other",
     "sheetName": "Suggested Sheet Name (e.g. 'Inventory List Jan')",
     "confidence": 0.0-1.0,
     "columns": [
@@ -142,14 +142,16 @@ Guidelines:
 - Column headers MUST be clearly visible or inferable
 - Detect column types intelligently (numbers, dates, emails, etc.)
 - Use clear, descriptive column names based on headers
-- For inventory data, prefer these column IDs: itemName, quantity, unit, status, date, categoryName
+- For **Inventory**, prefer: itemName, currentStock, parLevel, unit, costPerUnit, supplier
+- For **Menu**, prefer: dishName, sellingPrice, foodCost, margin, category
+- Column IDs should be camelCase with no spaces
 - Column IDs should be camelCase with no spaces
 - Only extract data that is CLEARLY READABLE in the image
 - If merging multiple images, ensure no duplicate header rows are included in the data rows
 - **REMINDER: DO NOT DEDUPLICATE DATA ROWS.** Capture every single row visible in the tables.`;
 
     const response = await openai.chat.completions.create({
-      model: process.env.OPENAI_MODEL || 'gpt-5-mini', // Configuration hook for user
+      model: process.env.OPENAI_MODEL || 'gpt-5.2', // Configuration hook for user
       messages: [
         {
           role: 'system',
@@ -233,7 +235,7 @@ Guidelines:
  * - Images: ~$0.003825 per image (High res 1080p)
  *
  * GPT-4o-mini is significantly cheaper ($0.15/$0.60 per 1M).
- * GPT-5-mini is assumed to be competitive.
+ * GPT-5.2 is assumed to be premium.
  *
  * @returns Estimated cost in USD
  */

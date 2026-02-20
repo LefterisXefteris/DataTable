@@ -32,11 +32,11 @@ export async function optimizeSheet(
     }
 
     // Initialize Model with Tools
-    // Using ChatOpenAI for GPT-5-mini / GPT-4o
+    // Using ChatOpenAI for GPT-5.2
     const llm = new ChatOpenAI({
-      modelName: process.env.OPENAI_MODEL || 'gpt-5-mini', // Configuration hook
+      modelName: process.env.OPENAI_MODEL || 'gpt-5.2', // Configuration hook
       openAIApiKey: process.env.OPENAI_API_KEY,
-      temperature: 0, // Zero temperature for precise tool usage
+      temperature: 1, // Fixed to 1 for O1/GPT-5 model compatibility
     }).bindTools(optimizerTools);
 
     // Prepare context
@@ -48,7 +48,7 @@ export async function optimizeSheet(
     });
 
     const SYSTEM_PROMPT = `
-      You are a Data Quality Expert. Analyze the spreadsheet data and suggest concrete improvements.
+      You are a Data Quality Expert AND a Restaurant Operations Manager. Analyze the spreadsheet data and suggest concrete improvements.
       
       You have access to TOOLS to perform calculations. 
       Use \`sum_values\` or \`calculate_expression\` logic for complex arithmetic or verification.
@@ -67,6 +67,18 @@ export async function optimizeSheet(
       4. **Arithmetic & Summation:** Identify cells containing:
          - Unbound arithmetic (e.g. "+10 +20", "5 * 4").
          - Lists of numbers (e.g. "10 20 30", "5, 10, 15").
+
+      5. **RESTAURANT OPERATIONS INSIGHTS (Priority):**
+         - **INVENTORY**: If columns "parLevel" (or "Par") and "currentStock" (or "Stock") exist:
+             - Check if "currentStock" < "parLevel". 
+             - ACTION: Suggest a DATA_FIX with title "Low Stock Alert" and description "Stock is below Par Level. Reorder advised."
+         
+         - **MENU ENGINEERING**: If columns like "sellingPrice" and "foodCost" exist:
+             - Calculate Margin = (SellingPrice - FoodCost) / SellingPrice.
+             - IF Margin < 0.70 (70%):
+               - Suggest increasing "sellingPrice" to achieve 70% margin. (TargetPrice = FoodCost / 0.3).
+               - Title: "Low Margin Alert". Description: "Margin is below 70%. Suggest Price Increase."
+
          
          ACTION: 
          - First, CALL THE TOOL to calculate the result.

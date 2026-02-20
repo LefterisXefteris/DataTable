@@ -122,7 +122,7 @@ export type EditingCell = {
  * - inventory: Restaurant inventory tracking
  * - custom: User-created sheets with flexible columns
  */
-export type SheetType = 'inventory' | 'custom' | 'calendar';
+export type SheetType = 'inventory' | 'custom' | 'calendar' | 'menu' | 'staff_rota';
 
 /**
  * Sheet - represents one tab in the spreadsheet interface

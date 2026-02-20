@@ -5,7 +5,7 @@ import { auth } from '@clerk/nextjs/server';
 import { eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { db } from '@/libs/DB';
-import { subscriptions, teamMembers, teams } from '@/models/Schema';
+import { teamMembers, teams } from '@/models/Schema';
 
 /**
  * GET /api/teams - Get the current user's team
@@ -15,17 +15,6 @@ export async function GET() {
     const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    // Check if user has Teams subscription
-    const subscription = await db
-      .select()
-      .from(subscriptions)
-      .where(eq(subscriptions.userId, userId))
-      .limit(1);
-
-    if (!subscription[0] || subscription[0].plan !== 'TEAMS') {
-      return NextResponse.json({ error: 'Teams subscription required' }, { status: 403 });
     }
 
     // Check if user owns a team
@@ -92,17 +81,6 @@ export async function POST(request: Request) {
     const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    // Check if user has Teams subscription
-    const subscription = await db
-      .select()
-      .from(subscriptions)
-      .where(eq(subscriptions.userId, userId))
-      .limit(1);
-
-    if (!subscription[0] || subscription[0].plan !== 'TEAMS') {
-      return NextResponse.json({ error: 'Teams subscription required' }, { status: 403 });
     }
 
     // Check if user already owns a team

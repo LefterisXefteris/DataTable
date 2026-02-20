@@ -7,7 +7,6 @@
 
 import { auth } from '@clerk/nextjs/server';
 import { AIMessage, HumanMessage } from '@langchain/core/messages';
-import { and, count, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
 // Import our new Graph
@@ -15,7 +14,7 @@ import { runAgent } from '@/lib/ai/agent';
 import { handleAgentChat } from '@/lib/chat/agent-chat';
 import { db } from '@/libs/DB';
 import { checkRateLimit, RATE_LIMITS } from '@/middleware/rateLimit';
-import { chatMessages, subscriptions } from '@/models/Schema';
+import { chatMessages } from '@/models/Schema';
 import { error, sanitizeError, success } from '@/utils/errorHandler';
 
 export async function POST(req: Request) {
@@ -44,32 +43,9 @@ export async function POST(req: Request) {
       );
     }
 
-    // --- USAGE LIMIT CHECK (Soft Launch: Max 5 interactions for non-pro users) ---
-    const userSub = await db.select().from(subscriptions).where(eq(subscriptions.userId, userId)).limit(1);
-    const plan = userSub[0]?.plan || 'free';
-    const status = userSub[0]?.status || 'inactive';
-
-    if (plan !== 'pro' && plan !== 'enterprise' && status !== 'active') {
-      const usage = await db
-        .select({ count: count() })
-        .from(chatMessages)
-        .where(
-          and(
-            eq(chatMessages.userId, userId),
-            eq(chatMessages.role, 'user'),
-          ),
-        );
-
-      const messageCount = usage[0]?.count || 0;
-
-      if (messageCount >= 500) { // TEMPORARY: Increased limit for testing
-        return NextResponse.json(
-          error('Free limit reached. You have used your 5 free AI interactions. Please upgrade to continue.'),
-          { status: 403 },
-        );
-      }
-    }
-    // -----------------------------------------------------------------------------
+    // --- USAGE LIMIT CHECK REMOVED FOR AGENTIC PIVOT ---
+    // All users have unlimited access in Agent mode.
+    // ---------------------------------------------------
 
     const body = await req.json();
     const { messages, context } = body;

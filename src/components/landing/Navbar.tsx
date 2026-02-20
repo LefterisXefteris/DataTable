@@ -35,9 +35,6 @@ export function Navbar() {
           <Link href="#features" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
             Features
           </Link>
-          <Link href="#pricing" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
-            Pricing
-          </Link>
           <div className="flex items-center gap-4 border-l border-border/50 pl-4">
             {isLoaded && isSignedIn
               ? (
@@ -83,13 +80,6 @@ export function Navbar() {
               onClick={() => setIsMenuOpen(false)}
             >
               Features
-            </Link>
-            <Link
-              href="#pricing"
-              className="rounded-md px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
-              onClick={() => setIsMenuOpen(false)}
-            >
-              Pricing
             </Link>
             <div className="flex flex-col gap-3 border-t border-border/50 pt-4">
               {isLoaded && isSignedIn

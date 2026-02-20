@@ -1,83 +1,26 @@
 // src/hooks/useSubscription.ts
 'use client';
 
-import { useEffect, useState } from 'react';
-
-type Subscription = {
-  plan: string;
-  status: string;
-  stripeCurrentPeriodEnd: string | null;
-};
-
-export function useSubscription() {
-  const [subscription, setSubscription] = useState<Subscription | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch('/api/subscription')
-      .then(res => res.json())
-      .then((data) => {
-        setSubscription(data);
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error('Error fetching subscription:', err);
-        setError('Failed to load subscription');
-        setLoading(false);
-      });
-  }, []);
-
-  const hasFeature = (feature: 'unlimited_inventory' | 'unlimited_staff' | 'unlimited_bookings' | 'analytics' | 'multi_location'): boolean => {
-    if (!subscription) {
-      return false;
-    }
-
-    const plan = subscription.plan.toUpperCase();
-
-    switch (feature) {
-      case 'unlimited_inventory':
-        return ['PRO', 'ENTERPRISE'].includes(plan);
-      case 'unlimited_staff':
-        return ['PRO', 'ENTERPRISE'].includes(plan);
-      case 'unlimited_bookings':
-        return ['BASIC', 'PRO', 'ENTERPRISE'].includes(plan);
-
-      case 'analytics':
-        return ['PRO', 'ENTERPRISE'].includes(plan);
-      case 'multi_location':
-        return ['PRO', 'ENTERPRISE'].includes(plan);
-      default:
-        return false;
-    }
+// Agentic mode: All features unlocked by default
+export function getSubscription() {
+  const hasFeature = (_feature: 'unlimited_inventory' | 'unlimited_staff' | 'unlimited_bookings' | 'analytics' | 'multi_location'): boolean => {
+    return true;
   };
 
-  const canAddItem = (currentCount: number): boolean => {
-    if (!subscription) {
-      return false;
-    }
-
-    const plan = subscription.plan.toUpperCase();
-
-    switch (plan) {
-      case 'FREE':
-        return currentCount < 50;
-      case 'BASIC':
-        return currentCount < 500;
-      case 'PRO':
-      case 'ENTERPRISE':
-        return true; // unlimited
-      default:
-        return false;
-    }
+  const canAddItem = (_currentCount: number): boolean => {
+    return true; // unlimited
   };
 
   return {
-    subscription,
-    loading,
-    error,
+    subscription: {
+      plan: 'AGENT',
+      status: 'active',
+      stripeCurrentPeriodEnd: null,
+    },
+    loading: false,
+    error: null,
     hasFeature,
     canAddItem,
-    isActive: subscription?.status === 'active' || subscription?.plan === 'free',
+    isActive: true,
   };
 }

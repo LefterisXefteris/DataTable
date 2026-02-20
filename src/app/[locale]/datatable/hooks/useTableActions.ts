@@ -1,4 +1,4 @@
-import type { ColumnDefinition, ColumnType, EditableRow, EditingCell } from '../types';
+import type { ColumnDefinition, ColumnType, EditableRow, EditingCell, SheetType } from '../types';
 import type { PaginationSettings } from '../utils/pagination';
 import { useCallback, useEffect, useRef, useTransition } from 'react';
 import { toast } from 'sonner';
@@ -20,7 +20,7 @@ type UseTableActionsProps = {
   setError: React.Dispatch<React.SetStateAction<string | null>>;
   setSuccess: React.Dispatch<React.SetStateAction<boolean>>;
   markAsChanged: () => void;
-  sheetType: 'inventory' | 'custom' | 'calendar';
+  sheetType: SheetType;
   columns: ColumnDefinition[];
   sheetId?: number | string; // For custom sheets
   onSave?: (savedRows: EditableRow[]) => void;
