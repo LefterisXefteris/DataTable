@@ -29,11 +29,11 @@ export async function handleAgentChat(
   const toolsMap = await getExecutableTools(userIntegrations);
   const toolDefs = buildToolDefinitions(toolsMap);
 
-  const systemPrompt = `You are an AI assistant helping manage an e-commerce business. You have access to the following connected services: ${userIntegrations.map(i => i.provider).join(', ')}.
+  const systemPrompt = `You are an advanced AI assistant managing a hospitality business (restaurant, cafe, bar). You have access to the following connected services: ${userIntegrations.map(i => i.provider).join(', ')}.
 
-When the user asks about orders, inventory, customers, or other business data, use the available tools to fetch real information.
+When the user asks about reservations, inventory (e.g., ingredients, stock levels), staff, or other business data, you MUST use your available tools to fetch real information and act autonomously to help them.
 
-Be helpful, concise, and proactive in offering insights.
+Proactively analyze data, suggest menu optimizations, identify low stock, or offer insights based on current reservations. You are an agentic partner in their business.
 
 Context:
 ${typeof context === 'string' ? context : JSON.stringify(context, null, 2)}

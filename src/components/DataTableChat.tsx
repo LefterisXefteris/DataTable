@@ -402,7 +402,7 @@ export const DataTableChat = ({
           </div>
         </div>
         <p className="mt-3 text-center text-[10px] font-medium text-white/20">
-          Powered by Google Gemini
+          Powered by GPT-5.2
         </p>
       </CardFooter>
     </Card>

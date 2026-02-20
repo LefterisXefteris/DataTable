@@ -108,8 +108,8 @@ export async function POST(req: Request) {
     });
 
     // Verify API Key availability before calling agent
-    if (!process.env.GEMINI_API_KEY) {
-      console.error('SERVER ERROR: GEMINI_API_KEY is not set in the environment variables.');
+    if (!process.env.OPENAI_API_KEY) {
+      console.error('SERVER ERROR: OPENAI_API_KEY is not set in the environment variables.');
       throw new Error('Server configuration error: Missing API Key');
     }
 
