@@ -61,14 +61,17 @@ export async function optimizeSheet(
       ${JSON.stringify(dataSample)}
 
       Analyze the data for these specific issues:
-      1. **Wrong Column Types:** e.g., "Price" as "text" but containing numbers.
+      1. **STRICT COLUMN TYPE CHECKING (Highest Priority):** Compare each cell's value against its column's declared \`type\` (e.g., "number", "text", "date").
+         - If a cell physically contains text but the column is "number", you MUST suggest a fix. 
+         - If the value can be converted (e.g., "$10.50" -> 10.5), use "UPDATE_CELL" to convert it.
+         - If the value is completely invalid for the column (e.g., "N/A" or random text in a number column) and cannot be converted, suggest "DELETE_ROW" or "UPDATE_CELL" to null/empty depending on context.
       2. **Missing Values:** Infer only if confident (>90%).
-      3. **Formatting:** Standardize inconsistencies (e.g. "USD", "usd").
+      3. **Formatting:** Standardize inconsistencies (e.g. "USD", "usd") and remove currency symbols from number columns.
       4. **Arithmetic & Summation:** Identify cells containing:
          - Unbound arithmetic (e.g. "+10 +20", "5 * 4").
          - Lists of numbers (e.g. "10 20 30", "5, 10, 15").
 
-      5. **RESTAURANT OPERATIONS INSIGHTS (Priority):**
+      5. **RESTAURANT OPERATIONS INSIGHTS:**
          - **INVENTORY**: If columns "parLevel" (or "Par") and "currentStock" (or "Stock") exist:
              - Check if "currentStock" < "parLevel". 
              - ACTION: Suggest a DATA_FIX with title "Low Stock Alert" and description "Stock is below Par Level. Reorder advised."
@@ -81,8 +84,8 @@ export async function optimizeSheet(
 
          
          ACTION: 
-         - First, CALL THE TOOL to calculate the result.
-         - Then, suggest replacing the cell content with the calculated result.
+         - First, CALL THE TOOL to calculate the result if needed.
+         - Then, suggest replacing the cell content with the calculated/fixed result.
 
       OUTPUT FORMAT:
       Your FINAL response must be a JSON ARRAY of suggestions. 
@@ -92,12 +95,12 @@ export async function optimizeSheet(
       [
         {
           "id": "unique_id",
-          "type": "COLUMN_TYPE" | "DATA_FIX" | "FORMATTING",
+          "type": "COLUMN_TYPE" | "DATA_FIX" | "FORMATTING" | "DELETE_ROW",
           "title": "Short Title",
           "description": "Explanation",
           "impact": "high" | "medium" | "low",
           "data": { "before": "...", "after": "...", "columnId": "...", "rowId": "...", "value": "..." },
-          "action": { "type": "CHANGE_COLUMN_TYPE" | "UPDATE_CELL", "columnId": "...", "newType": "...", "rowId": "...", "value": "..." }
+          "action": { "type": "CHANGE_COLUMN_TYPE" | "UPDATE_CELL" | "DELETE_ROW", "columnId": "...", "newType": "...", "rowId": "...", "value": "..." }
         }
       ]
       

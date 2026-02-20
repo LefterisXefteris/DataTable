@@ -173,7 +173,7 @@ export type DataTableProps = {
 
 export type OptimizationSuggestion = {
   id: string;
-  type: 'COLUMN_TYPE' | 'DATA_FIX' | 'FORMATTING';
+  type: 'COLUMN_TYPE' | 'DATA_FIX' | 'FORMATTING' | 'DELETE_ROW';
   title: string;
   description: string;
   impact: 'high' | 'medium' | 'low';
@@ -186,7 +186,7 @@ export type OptimizationSuggestion = {
     value?: any;
   };
   action: {
-    type: 'CHANGE_COLUMN_TYPE' | 'UPDATE_CELL';
+    type: 'CHANGE_COLUMN_TYPE' | 'UPDATE_CELL' | 'DELETE_ROW';
     columnId?: string;
     rowId?: string | number;
     newType?: ColumnType;

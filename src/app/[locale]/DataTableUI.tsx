@@ -412,6 +412,16 @@ export const SpreadSheet = ({ initialSheets = [] }: { initialSheets?: Sheet[] })
                   hasRowChanges = true;
                 }
               }
+            } else if (suggestion.action.type === 'DELETE_ROW') {
+              const { rowId } = suggestion.action;
+              if (rowId) {
+                const rowIndex = newRows.findIndex(r => r.id === rowId);
+                if (rowIndex !== -1) {
+                  // Mark as deleted instead of fully removing so history/undo can work
+                  newRows[rowIndex] = { ...newRows[rowIndex], isDeleted: true } as any;
+                  hasRowChanges = true;
+                }
+              }
             }
           });
 
